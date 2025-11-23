@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<processor_spec>
+
+  <programcounter register="pc"/>
+
+  <context_data>
+    <tracked_set space="global">
+      <set name="contextreg" val="0"/>
+    </tracked_set>
+  </context_data>
+
+  <register_data>
+    <!-- Scalar/control registers (TODO: confirm against recovered ISA). -->
+    <register name="pc"  group="Special"/>
+    <register name="lr"  group="Special"/>
+    <register name="sp"  group="Special"/>
+    <register name="sr"  group="Special"/>
+
+    <!-- Predicate registers (VLIW lane masks). -->
+    <register name="p0"  group="Predicate"/>
+    <register name="p1"  group="Predicate"/>
+    <register name="p2"  group="Predicate"/>
+    <register name="p3"  group="Predicate"/>
+
+    <!-- Matrix unit (MXU) accumulators / scratch.
+         TPU v4/v5/v6 each have one or more 128x128 systolic arrays;
+         exposed register-level state is per-generation and not public. -->
+    <register name="mxu_acc0" group="Matrix"/>
+    <register name="mxu_acc1" group="Matrix"/>
+  </register_data>
+
+</processor_spec>

@@ -1,0 +1,25 @@
+# ============================================================================
+# Google TPU v4 — SLEIGH specification (skeleton)
+#
+# Status: PLACEHOLDER. Compiles to a runnable .sla but decodes nothing
+# meaningful yet. Real instruction tables must be derived from libtpu /
+# open_xla artifacts and recovered binary samples.
+#
+# Public reference points:
+#   - "Ten Lessons From Three Generations Shaped Google's TPUv4i" (ISCA 2021)
+#   - "TPU v4: An Optically Reconfigurable Supercomputer for ML" (ISCA 2023)
+#   - libtpu binary blobs from JAX/TF wheels
+# ============================================================================
+
+@include "tpu_base.sinc"
+
+# Placeholder bundle token. Treat each 4-byte chunk as a "word" and emit an
+# unknown-bundle pcodeop until the real layout is recovered.
+define token bundle32(32)
+    bundle_lo = (0,31)
+;
+
+:unk_bundle  bundle_lo  is bundle_lo {
+    TpuBundleStart();
+    TpuBundleEnd();
+}

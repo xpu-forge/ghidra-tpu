@@ -1,0 +1,104 @@
+# ============================================================================
+# Google TPU — Base Sleigh definitions (shared across v4/v5/v6 variants)
+#
+# Status: SKELETON. The TPU ISA is proprietary; this file defines structural
+# scaffolding (address spaces, register sets, predicate/lane plumbing,
+# VLIW-bundle hooks) so per-generation slaspecs have a common foundation.
+#
+# What is publicly known and informs this scaffold:
+#   - TPU is a VLIW, in-order, statically scheduled accelerator with a
+#     scalar core, vector unit (VPU), and one or more 128x128 (v4) or
+#     256x256-class (v5p/Trillium) systolic Matrix Units (MXU).
+#   - On-chip memory is segmented: HBM, common memory (CMEM), vector memory
+#     (VMEM), scalar memory (SMEM), and instruction memory.
+#   - Compiler output is XLA HLO → LLO → TPU object code via libtpu.
+#
+# What is NOT public:
+#   - Instruction widths and bundle/packet layout
+#   - Opcode space and encoding fields
+#   - Exact register file sizes per generation
+#   - Calling convention
+#
+# Treat all numeric constants below as PLACEHOLDERS to be confirmed.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Endianness / alignment
+# ----------------------------------------------------------------------------
+define endian=little;
+define alignment=4;
+
+# ----------------------------------------------------------------------------
+# Address spaces
+# ----------------------------------------------------------------------------
+# global : code + general data view (used as default by Ghidra)
+# vmem   : Vector Memory (per-core scratchpad feeding VPU/MXU)
+# cmem   : Common Memory (chip-shared)
+# smem   : Scalar Memory (scalar core scratchpad)
+# hbm    : Off-chip HBM (modeled as global pointee, but called out separately)
+define space global   type=ram_space size=8 default;
+define space vmem     type=ram_space size=4;
+define space cmem     type=ram_space size=4;
+define space smem     type=ram_space size=4;
+define space hbm      type=ram_space size=8;
+define space register type=ram_space size=4;
+
+# ----------------------------------------------------------------------------
+# Scalar / control registers
+# ----------------------------------------------------------------------------
+define register offset=0x0000 size=8 [
+    pc lr sp sr
+];
+
+# Scalar GPRs s0..s31 (placeholder count — confirm per generation).
+define register offset=0x0040 size=4 [
+    s0  s1  s2  s3  s4  s5  s6  s7
+    s8  s9  s10 s11 s12 s13 s14 s15
+    s16 s17 s18 s19 s20 s21 s22 s23
+    s24 s25 s26 s27 s28 s29 s30 s31
+];
+
+# Predicate / lane-mask registers.
+define register offset=0x0100 size=1 [
+    p0 p1 p2 p3 p4 p5 p6 p7
+];
+
+# ----------------------------------------------------------------------------
+# Vector registers v0..v31 (placeholder width — VPU lane count varies by gen).
+# ----------------------------------------------------------------------------
+define register offset=0x0200 size=32 [
+    v0  v1  v2  v3  v4  v5  v6  v7
+    v8  v9  v10 v11 v12 v13 v14 v15
+    v16 v17 v18 v19 v20 v21 v22 v23
+    v24 v25 v26 v27 v28 v29 v30 v31
+];
+
+# ----------------------------------------------------------------------------
+# MXU accumulators (placeholder — real MXU state is per-systolic-tile and
+# probably not directly addressable; modeling as named accumulators for now).
+# ----------------------------------------------------------------------------
+define register offset=0x0400 size=32 [
+    mxu_acc0 mxu_acc1 mxu_acc2 mxu_acc3
+];
+
+# Context register for SLEIGH context tracking.
+define register offset=0x0600 size=4 contextreg;
+
+define context contextreg
+    phase=(0,0) noflow
+;
+
+# ----------------------------------------------------------------------------
+# Pcodeops representing semantics that cannot be modeled inline at this
+# scaffold stage. Per-generation slaspecs should refine these into real
+# constructors as encodings are recovered.
+# ----------------------------------------------------------------------------
+define pcodeop TpuBundleStart;     # marks beginning of a VLIW bundle
+define pcodeop TpuBundleEnd;       # marks end of a VLIW bundle
+define pcodeop MxuMatMul;          # 128x128 (or 256x256) systolic matmul
+define pcodeop VpuOp;              # generic vector ALU op
+define pcodeop ScalarOp;           # generic scalar ALU op
+define pcodeop XlaIntrinsic;       # opaque XLA/HLO-level intrinsic
+define pcodeop DmaDescriptor;      # async DMA setup/issue
+define pcodeop SyncFlag;           # cross-core / cross-chip sync flag
+define pcodeop Sparse;             # sparse-core accelerator op (v5e+/Trillium)

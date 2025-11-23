@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language_definitions>
+
+  <!--
+    Google TPU language variants.
+
+    The TPU ISA is proprietary across all generations. Variants below cover
+    the publicly named hardware revisions; SLEIGH instruction tables for each
+    are currently scaffolds (see data/languages/tpu_*.slaspec).
+
+    Endianness, word size, and the "VLIW" hint reflect the limited public
+    information available (XLA/HLO compiler output, the
+    libtpu / open_xla source tree, and academic teardowns). Confirm and
+    adjust per generation as encodings are recovered.
+  -->
+
+  <language processor="TPU"
+           endian="little"
+           size="64"
+           variant="v4"
+           version="0.1"
+           slafile="tpu_v4.sla"
+           processorspec="tpu.pspec"
+           id="TPU:LE:64:v4">
+    <description>Google TPU v4 — VLIW, custom ISA</description>
+    <compiler name="default" spec="tpu.cspec" id="default"/>
+  </language>
+
+  <language processor="TPU"
+           endian="little"
+           size="64"
+           variant="v5e"
+           version="0.1"
+           slafile="tpu_v5e.sla"
+           processorspec="tpu.pspec"
+           id="TPU:LE:64:v5e">
+    <description>Google TPU v5e (inference-focused)</description>
+    <compiler name="default" spec="tpu.cspec" id="default"/>
+  </language>
+
+  <language processor="TPU"
+           endian="little"
+           size="64"
+           variant="v5p"
+           version="0.1"
+           slafile="tpu_v5p.sla"
+           processorspec="tpu.pspec"
+           id="TPU:LE:64:v5p">
+    <description>Google TPU v5p (training-class successor to v4)</description>
+    <compiler name="default" spec="tpu.cspec" id="default"/>
+  </language>
+
+  <language processor="TPU"
+           endian="little"
+           size="64"
+           variant="Trillium"
+           version="0.1"
+           slafile="tpu_v6_trillium.sla"
+           processorspec="tpu.pspec"
+           id="TPU:LE:64:Trillium">
+    <description>Google TPU v6 (Trillium)</description>
+    <compiler name="default" spec="tpu.cspec" id="default"/>
+  </language>
+
+</language_definitions>
