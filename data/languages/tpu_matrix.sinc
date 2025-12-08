@@ -1,0 +1,14 @@
+# ============================================================================
+# Google TPU - Matrix Unit (MXU) constructors
+#
+# Status: UNVALIDATED SPECULATION (stub). The MXU is a 128x128 (v4) or
+# 256x256-class (v5p/Trillium) bf16/int8 systolic array. Its instruction
+# encoding is completely closed. This file is reserved for future M2/M3
+# constructors that load tiles, issue matmuls, and spill accumulators.
+#
+# The plumbing already exists in tpu_base.sinc:
+#   - mxu_acc0..3 registers
+#   - MxuMatMul / MxuLoadTile / MxuStoreTile pcodeops
+#
+# No constructors emitted at M1 - matrix instructions stay UNKNOWN.
+# ============================================================================

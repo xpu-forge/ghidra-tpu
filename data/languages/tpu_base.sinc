@@ -1,41 +1,39 @@
 # ============================================================================
-# Google TPU — Base Sleigh definitions (shared across v4/v5/v6 variants)
+# Google TPU - Base SLEIGH definitions (shared across v4/v5e/v5p/Trillium)
 #
-# Status: SKELETON. The TPU ISA is proprietary; this file defines structural
-# scaffolding (address spaces, register sets, predicate/lane plumbing,
-# VLIW-bundle hooks) so per-generation slaspecs have a common foundation.
+# Status: UNVALIDATED SPECULATION. The TPU object code format and ISA are
+# closed Google IP. Everything below (instruction width, register file size,
+# opcode placeholders, bundle layout) is a best-effort guess synthesized
+# from public information:
+#   - ISCA 2021 "Ten Lessons From Three Generations Shaped Google's TPUv4i"
+#   - ISCA 2023 "TPU v4: An Optically Reconfigurable Supercomputer for ML"
+#   - OpenXLA / XLA HLO/LLO source (the upper boundary of what is open)
+#   - libtpu.so strings shipped with JAX/TF wheels
+#   - TPU profiler op naming
 #
-# What is publicly known and informs this scaffold:
-#   - TPU is a VLIW, in-order, statically scheduled accelerator with a
-#     scalar core, vector unit (VPU), and one or more 128x128 (v4) or
-#     256x256-class (v5p/Trillium) systolic Matrix Units (MXU).
-#   - On-chip memory is segmented: HBM, common memory (CMEM), vector memory
-#     (VMEM), scalar memory (SMEM), and instruction memory.
-#   - Compiler output is XLA HLO → LLO → TPU object code via libtpu.
-#
-# What is NOT public:
-#   - Instruction widths and bundle/packet layout
-#   - Opcode space and encoding fields
-#   - Exact register file sizes per generation
-#   - Calling convention
-#
-# Treat all numeric constants below as PLACEHOLDERS to be confirmed.
+# Treat every numeric value below as a placeholder until a real reference
+# disassembler exists or a corpus becomes available. See docs/ENCODING.md
+# and docs/opcodes.csv for the source citations (every row tagged
+# `UNVALIDATED-*`).
 # ============================================================================
 
 # ----------------------------------------------------------------------------
 # Endianness / alignment
 # ----------------------------------------------------------------------------
+# TPU instructions are presumed little-endian based on the host (x86) of the
+# XLA compiler stack. Bundle alignment is presumed to be 4 bytes; an actual
+# VLIW bundle likely covers multiple 32-bit slots.
 define endian=little;
 define alignment=4;
 
 # ----------------------------------------------------------------------------
 # Address spaces
 # ----------------------------------------------------------------------------
-# global : code + general data view (used as default by Ghidra)
+# global : code + general data view (used as Ghidra default)
 # vmem   : Vector Memory (per-core scratchpad feeding VPU/MXU)
 # cmem   : Common Memory (chip-shared)
 # smem   : Scalar Memory (scalar core scratchpad)
-# hbm    : Off-chip HBM (modeled as global pointee, but called out separately)
+# hbm    : Off-chip HBM (modeled as a separate space for clarity)
 define space global   type=ram_space size=8 default;
 define space vmem     type=ram_space size=4;
 define space cmem     type=ram_space size=4;
@@ -46,11 +44,15 @@ define space register type=ram_space size=4;
 # ----------------------------------------------------------------------------
 # Scalar / control registers
 # ----------------------------------------------------------------------------
+# pc : program counter
+# lr : link register (return address)
+# sp : scalar stack pointer
+# sr : status register (predicate/flag bits)
 define register offset=0x0000 size=8 [
     pc lr sp sr
 ];
 
-# Scalar GPRs s0..s31 (placeholder count — confirm per generation).
+# Scalar GPRs s0..s31 (placeholder count - real width unknown).
 define register offset=0x0040 size=4 [
     s0  s1  s2  s3  s4  s5  s6  s7
     s8  s9  s10 s11 s12 s13 s14 s15
@@ -64,7 +66,9 @@ define register offset=0x0100 size=1 [
 ];
 
 # ----------------------------------------------------------------------------
-# Vector registers v0..v31 (placeholder width — VPU lane count varies by gen).
+# Vector registers v0..v31 (placeholder width - VPU lane count varies by gen).
+# 32 bytes per vector is a guess; v4 VPU lanes are believed to be 128-wide
+# 32-bit, but the architecturally visible register width is unknown.
 # ----------------------------------------------------------------------------
 define register offset=0x0200 size=32 [
     v0  v1  v2  v3  v4  v5  v6  v7
@@ -74,31 +78,125 @@ define register offset=0x0200 size=32 [
 ];
 
 # ----------------------------------------------------------------------------
-# MXU accumulators (placeholder — real MXU state is per-systolic-tile and
-# probably not directly addressable; modeling as named accumulators for now).
+# MXU accumulators (placeholder - real MXU state is per-systolic-tile and
+# likely not directly addressable; modeled as named accumulators for now).
+#
+# v0..v31 (size=32 each) occupy [0x200..0x600), so accumulators are placed
+# starting at 0x600 to avoid overlap.
 # ----------------------------------------------------------------------------
-define register offset=0x0400 size=32 [
+define register offset=0x0600 size=32 [
     mxu_acc0 mxu_acc1 mxu_acc2 mxu_acc3
 ];
 
 # Context register for SLEIGH context tracking.
-define register offset=0x0600 size=4 contextreg;
+define register offset=0x0800 size=4 contextreg;
 
 define context contextreg
     phase=(0,0) noflow
 ;
 
 # ----------------------------------------------------------------------------
+# Instruction tokens
+# ----------------------------------------------------------------------------
+# Speculative 32-bit slot. The real TPU bundle is presumed wider than 32 bits
+# (VLIW with multiple slots per packet) but the slot layout is closed.
+#
+# We model a single 32-bit slot here with:
+#   [7:0]    opcode (placeholder values, see docs/opcodes.csv)
+#   [11:8]   sub-opcode / function code (varies by family)
+#   [15:12]  destination register index (4 bits => first 16 registers)
+#   [19:16]  source register 0 index
+#   [23:20]  source register 1 index
+#   [27:24]  predicate / lane-mask field
+#   [31:28]  bundle / flow control bits
+#
+# This is invented but at least lets a SLEIGH disassembler tell apart 16
+# distinct constructors in the 0x00..0x0F opcode block.
+define token instr(32)
+    op8         = (0,7)
+    subop       = (8,11)
+    rd          = (12,15)
+    rs0         = (16,19)
+    rs1         = (20,23)
+    pred        = (24,27)
+    bflags      = (28,31)
+    # Wider immediates that replace one or more register-index fields.
+    # imm16/simm16 occupy bits 16..31 and so consume rs0+rs1+pred+bflags.
+    imm16       = (16,31)
+    simm16      = (16,31) signed
+    # imm12 / simm12 occupy bits 20..31 and so consume rs1+pred+bflags but
+    # leave rs0 (16..19) available as a base register.
+    imm12       = (20,31)
+    simm12      = (20,31) signed
+    # Convenience: read the entire 32-bit slot.
+    word32      = (0,31)
+;
+
+# ----------------------------------------------------------------------------
+# Attach scalar GPRs to register-index fields.
+# ----------------------------------------------------------------------------
+# Only the first 16 GPRs are reachable from the 4-bit index slots - this is
+# fine for the M1 scalar-control subset. Real encoding undoubtedly uses more
+# bits and a wider GPR file.
+attach variables [ rd rs0 rs1 ] [
+    s0  s1  s2  s3  s4  s5  s6  s7
+    s8  s9  s10 s11 s12 s13 s14 s15
+];
+
+# Predicate field display: top bit selects "true predicate", low 3 bits
+# select the predicate register p0..p7.
+PredCtl: ""           is pred=0                   { }
+PredCtl: " ?p0"       is pred=1                   { }
+PredCtl: " ?p1"       is pred=2                   { }
+PredCtl: " ?p2"       is pred=3                   { }
+PredCtl: " ?p3"       is pred=4                   { }
+PredCtl: " ?p4"       is pred=5                   { }
+PredCtl: " ?p5"       is pred=6                   { }
+PredCtl: " ?p6"       is pred=7                   { }
+PredCtl: " ?p7"       is pred=8                   { }
+PredCtl: " ?!p0"      is pred=9                   { }
+PredCtl: " ?!p1"      is pred=10                  { }
+PredCtl: " ?!p2"      is pred=11                  { }
+PredCtl: " ?!p3"      is pred=12                  { }
+PredCtl: " ?!p4"      is pred=13                  { }
+PredCtl: " ?!p5"      is pred=14                  { }
+PredCtl: " ?!p6"      is pred=15                  { }
+
+# Bundle-flag display. Two of the four bits represent bundle-stop and the
+# remaining two are unmodeled.
+BFlags: ""       is bflags=0     { }
+BFlags: " [bs]"  is bflags=1     { }
+BFlags: " [be]"  is bflags=2     { }
+BFlags: " [bse]" is bflags=3     { }
+BFlags: " [f4]"  is bflags=4     { }
+BFlags: " [f5]"  is bflags=5     { }
+BFlags: " [f6]"  is bflags=6     { }
+BFlags: " [f7]"  is bflags=7     { }
+BFlags: " [f8]"  is bflags=8     { }
+BFlags: " [f9]"  is bflags=9     { }
+BFlags: " [fa]"  is bflags=10    { }
+BFlags: " [fb]"  is bflags=11    { }
+BFlags: " [fc]"  is bflags=12    { }
+BFlags: " [fd]"  is bflags=13    { }
+BFlags: " [fe]"  is bflags=14    { }
+BFlags: " [ff]"  is bflags=15    { }
+
+# ----------------------------------------------------------------------------
 # Pcodeops representing semantics that cannot be modeled inline at this
-# scaffold stage. Per-generation slaspecs should refine these into real
-# constructors as encodings are recovered.
+# scaffold stage. Per-family includes refine these as encodings are recovered.
 # ----------------------------------------------------------------------------
 define pcodeop TpuBundleStart;     # marks beginning of a VLIW bundle
 define pcodeop TpuBundleEnd;       # marks end of a VLIW bundle
+define pcodeop TpuHalt;            # core halt / thread end
+define pcodeop TpuSync;            # cross-core / cross-chip sync flag
+define pcodeop TpuWait;            # wait on notification / barrier
 define pcodeop MxuMatMul;          # 128x128 (or 256x256) systolic matmul
+define pcodeop MxuLoadTile;        # load a tile into an MXU input register
+define pcodeop MxuStoreTile;       # spill an MXU accumulator
 define pcodeop VpuOp;              # generic vector ALU op
+define pcodeop VpuLoad;            # vector load from vmem
+define pcodeop VpuStore;           # vector store to vmem
 define pcodeop ScalarOp;           # generic scalar ALU op
 define pcodeop XlaIntrinsic;       # opaque XLA/HLO-level intrinsic
 define pcodeop DmaDescriptor;      # async DMA setup/issue
-define pcodeop SyncFlag;           # cross-core / cross-chip sync flag
 define pcodeop Sparse;             # sparse-core accelerator op (v5e+/Trillium)

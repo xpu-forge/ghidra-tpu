@@ -1,25 +1,23 @@
 # ============================================================================
-# Google TPU v4 — SLEIGH specification (skeleton)
+# Google TPU v4 - SLEIGH specification
 #
-# Status: PLACEHOLDER. Compiles to a runnable .sla but decodes nothing
-# meaningful yet. Real instruction tables must be derived from libtpu /
-# open_xla artifacts and recovered binary samples.
+# Status: UNVALIDATED SPECULATION. Every opcode below is a placeholder; the
+# real TPU instruction set is proprietary. The M1 family ("scalar control +
+# bundle scaffolding") provides ~15 constructors so the disassembler emits
+# *something* for hand-crafted test vectors. See docs/opcodes.csv for the
+# citation key on every entry (all rows tagged `UNVALIDATED-*`).
 #
 # Public reference points:
-#   - "Ten Lessons From Three Generations Shaped Google's TPUv4i" (ISCA 2021)
-#   - "TPU v4: An Optically Reconfigurable Supercomputer for ML" (ISCA 2023)
+#   - ISCA 2021 "Ten Lessons From Three Generations Shaped Google's TPUv4i"
+#   - ISCA 2023 "TPU v4: An Optically Reconfigurable Supercomputer for ML"
 #   - libtpu binary blobs from JAX/TF wheels
+#   - OpenXLA / XLA source tree (xla/service/gpu, xla/pjrt/tpu)
 # ============================================================================
 
 @include "tpu_base.sinc"
-
-# Placeholder bundle token. Treat each 4-byte chunk as a "word" and emit an
-# unknown-bundle pcodeop until the real layout is recovered.
-define token bundle32(32)
-    bundle_lo = (0,31)
-;
-
-:unk_bundle  bundle_lo  is bundle_lo {
-    TpuBundleStart();
-    TpuBundleEnd();
-}
+@include "tpu_alu.sinc"
+@include "tpu_memory.sinc"
+@include "tpu_flow.sinc"
+@include "tpu_matrix.sinc"
+@include "tpu_vector.sinc"
+@include "tpu_misc.sinc"

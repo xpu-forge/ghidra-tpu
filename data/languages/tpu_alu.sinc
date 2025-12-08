@@ -1,0 +1,40 @@
+# ============================================================================
+# Google TPU - ALU constructors (scalar + a few placeholder vector hooks)
+#
+# Status: UNVALIDATED SPECULATION. All opcodes here are placeholders in the
+# 0x00..0x0F block reserved by the M1 plan. Real TPU encoding is closed.
+# See docs/opcodes.csv for citations.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Scalar register/register ADD
+#   speculative encoding: op8=0x04, subop selects variant (0=add)
+# ----------------------------------------------------------------------------
+:scalar_add rd, rs0, rs1 PredCtl BFlags
+    is op8=0x04 & subop=0x0 & rd & rs0 & rs1 & PredCtl & BFlags
+{
+    rd = rs0 + rs1;
+    ScalarOp();
+}
+
+# ----------------------------------------------------------------------------
+# Scalar register/register SUB
+#   speculative encoding: op8=0x04, subop=0x1
+# ----------------------------------------------------------------------------
+:scalar_sub rd, rs0, rs1 PredCtl BFlags
+    is op8=0x04 & subop=0x1 & rd & rs0 & rs1 & PredCtl & BFlags
+{
+    rd = rs0 - rs1;
+    ScalarOp();
+}
+
+# ----------------------------------------------------------------------------
+# Scalar register move (rd <- rs0)
+#   speculative encoding: op8=0x06
+# ----------------------------------------------------------------------------
+:scalar_mov rd, rs0 PredCtl BFlags
+    is op8=0x06 & rd & rs0 & PredCtl & BFlags
+{
+    rd = rs0;
+    ScalarOp();
+}

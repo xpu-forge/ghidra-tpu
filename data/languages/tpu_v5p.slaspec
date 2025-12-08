@@ -1,18 +1,15 @@
 # ============================================================================
-# Google TPU v5p (training-class successor to v4) — SLEIGH spec (skeleton)
+# Google TPU v5p (training-class successor to v4) - SLEIGH spec
 #
-# Status: PLACEHOLDER. v5p increases MXU dimensions and HBM bandwidth vs v4;
-# instruction encoding is presumed to be a v4 superset, but this is
-# unverified.
+# Status: UNVALIDATED SPECULATION. v5p increases MXU dimensions and HBM
+# bandwidth versus v4; instruction encoding is presumed to be a v4 superset,
+# but this is unverified. M1 reuses the v4 scalar control subset verbatim.
 # ============================================================================
 
 @include "tpu_base.sinc"
-
-define token bundle32(32)
-    bundle_lo = (0,31)
-;
-
-:unk_bundle  bundle_lo  is bundle_lo {
-    TpuBundleStart();
-    TpuBundleEnd();
-}
+@include "tpu_alu.sinc"
+@include "tpu_memory.sinc"
+@include "tpu_flow.sinc"
+@include "tpu_matrix.sinc"
+@include "tpu_vector.sinc"
+@include "tpu_misc.sinc"

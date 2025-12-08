@@ -1,0 +1,96 @@
+# ============================================================================
+# Google TPU - Control flow + bundle scaffolding constructors
+#
+# Status: UNVALIDATED SPECULATION. Opcodes are placeholders.
+# See docs/opcodes.csv for citations.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# nop: opcode 0x00, all-zero slot. Doubles as a fully-padded bundle slot.
+# ----------------------------------------------------------------------------
+:nop is op8=0x00 & subop=0x0 & rd=0 & rs0=0 & rs1=0 & pred=0 & bflags=0
+{
+    # No-op. The constraint that every field is zero deliberately makes the
+    # pure-zero 4-byte word decode as `nop` rather than triggering an
+    # ambiguous match against other 0x00-opcoded constructors.
+}
+
+# ----------------------------------------------------------------------------
+# halt: terminate execution of this core / thread.
+#   speculative encoding: op8=0x01 (subop ignored)
+# ----------------------------------------------------------------------------
+:halt is op8=0x01 & subop=0x0
+{
+    TpuHalt();
+    return [lr];
+}
+
+# ----------------------------------------------------------------------------
+# bundle_start / bundle_end: explicit VLIW packet markers.
+#   speculative encodings: op8=0x02 (start), op8=0x03 (end).
+# Real TPU bundle boundaries are almost certainly implicit (a stop bit inside
+# each slot, like Itanium / Hexagon). These standalone constructors are
+# scaffolding so the bundle-grouping analyzer has something to find.
+# ----------------------------------------------------------------------------
+:bundle_start is op8=0x02 & subop=0x0
+{
+    TpuBundleStart();
+}
+
+:bundle_end is op8=0x03 & subop=0x0
+{
+    TpuBundleEnd();
+}
+
+# ----------------------------------------------------------------------------
+# Unconditional branch (PC-relative). simm16 occupies bits 16..31, so the
+# branch target is computed as `pc + (simm16 << 2)`.
+#   speculative encoding: op8=0x09
+# ----------------------------------------------------------------------------
+btarget: reloc is simm16 [ reloc = inst_start + (simm16 * 4); ] { export *:8 reloc; }
+
+:branch_unconditional btarget is op8=0x09 & btarget
+{
+    goto btarget;
+}
+
+# ----------------------------------------------------------------------------
+# Conditional branch (PC-relative). Same target arithmetic but gated by a
+# predicate register selected by `subop`. Because simm16 occupies the rs0
+# slot, we read the predicate selector out of `subop` (bits 8..11) instead.
+#   speculative encoding: op8=0x0A
+# ----------------------------------------------------------------------------
+CondPred: "p0"  is subop=0x0   { export p0; }
+CondPred: "p1"  is subop=0x1   { export p1; }
+CondPred: "p2"  is subop=0x2   { export p2; }
+CondPred: "p3"  is subop=0x3   { export p3; }
+CondPred: "p4"  is subop=0x4   { export p4; }
+CondPred: "p5"  is subop=0x5   { export p5; }
+CondPred: "p6"  is subop=0x6   { export p6; }
+CondPred: "p7"  is subop=0x7   { export p7; }
+
+:branch_conditional CondPred, btarget
+    is op8=0x0A & CondPred & btarget
+{
+    local cc:1 = CondPred;
+    if (cc != 0) goto btarget;
+}
+
+# ----------------------------------------------------------------------------
+# sync: cross-core / cross-chip barrier.
+#   speculative encoding: op8=0x0B (subop reserved).
+# ----------------------------------------------------------------------------
+:sync is op8=0x0B & subop=0x0
+{
+    TpuSync();
+}
+
+# ----------------------------------------------------------------------------
+# wait: wait on a notification slot. The slot index is read from `subop`.
+#   speculative encoding: op8=0x0C
+# ----------------------------------------------------------------------------
+:wait subop is op8=0x0C & subop
+{
+    local slot:4 = subop;
+    TpuWait(slot);
+}

@@ -1,0 +1,23 @@
+# ============================================================================
+# Google TPU - Miscellaneous constructors
+#
+# Status: UNVALIDATED SPECULATION. This file collects placeholder constructors
+# that don't fit cleanly into ALU/memory/flow/matrix/vector buckets, plus a
+# catch-all `unk_word` so the disassembler emits *something* for slots that
+# don't match any other constructor.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# unk_word: catch-all for 32-bit slots that don't match any concrete
+# constructor. Prevents Ghidra's listing from collapsing into a wall of
+# `??`s while encodings are still being recovered.
+#
+# The `unimpl` pcodeop placeholder is replaced by a generic pcodeop call so
+# the decompiler has *some* sink for the bits.
+# ----------------------------------------------------------------------------
+define pcodeop TpuUnknownSlot;
+
+:unk_word word32 is word32 {
+    local w:4 = word32;
+    TpuUnknownSlot(w);
+}

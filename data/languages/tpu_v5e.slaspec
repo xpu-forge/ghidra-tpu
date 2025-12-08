@@ -1,18 +1,16 @@
 # ============================================================================
-# Google TPU v5e (inference-focused) — SLEIGH spec (skeleton)
+# Google TPU v5e (inference-focused) - SLEIGH spec
 #
-# Status: PLACEHOLDER. v5e introduces the SparseCore as a first-class
-# accelerator tile alongside the TensorCore — modeling it requires a
-# separate instruction subset (see Sparse pcodeop in tpu_base.sinc).
+# Status: UNVALIDATED SPECULATION. v5e introduces the SparseCore as a
+# first-class accelerator tile alongside the TensorCore - modeling it
+# requires a separate instruction subset (see Sparse pcodeop in
+# tpu_base.sinc). M1 reuses the v4 scalar control subset verbatim.
 # ============================================================================
 
 @include "tpu_base.sinc"
-
-define token bundle32(32)
-    bundle_lo = (0,31)
-;
-
-:unk_bundle  bundle_lo  is bundle_lo {
-    TpuBundleStart();
-    TpuBundleEnd();
-}
+@include "tpu_alu.sinc"
+@include "tpu_memory.sinc"
+@include "tpu_flow.sinc"
+@include "tpu_matrix.sinc"
+@include "tpu_vector.sinc"
+@include "tpu_misc.sinc"

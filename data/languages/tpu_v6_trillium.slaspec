@@ -1,17 +1,15 @@
 # ============================================================================
-# Google TPU v6 (Trillium) — SLEIGH spec (skeleton)
+# Google TPU v6 (Trillium) - SLEIGH spec
 #
-# Status: PLACEHOLDER. Trillium adds third-generation SparseCore and
-# additional MXU throughput; encoding details are not public.
+# Status: UNVALIDATED SPECULATION. Trillium adds third-generation SparseCore
+# and additional MXU throughput; encoding details are not public. M1 reuses
+# the v4 scalar control subset verbatim.
 # ============================================================================
 
 @include "tpu_base.sinc"
-
-define token bundle32(32)
-    bundle_lo = (0,31)
-;
-
-:unk_bundle  bundle_lo  is bundle_lo {
-    TpuBundleStart();
-    TpuBundleEnd();
-}
+@include "tpu_alu.sinc"
+@include "tpu_memory.sinc"
+@include "tpu_flow.sinc"
+@include "tpu_matrix.sinc"
+@include "tpu_vector.sinc"
+@include "tpu_misc.sinc"

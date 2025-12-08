@@ -1,0 +1,43 @@
+# ============================================================================
+# Google TPU - Memory constructors (scalar load/store; vector/MXU memory ops
+# live elsewhere)
+#
+# Status: UNVALIDATED SPECULATION. The TPU memory hierarchy (HBM, CMEM, VMEM,
+# SMEM) and its addressing modes are not public. The constructors below model
+# a 12-bit signed displacement from a base scalar register, which is what most
+# load/store schemes look like - but the real TPU encoding is closed.
+#
+# Encoding note: a 12-bit immediate occupies bits 20..31 of the 32-bit slot,
+# which means it consumes the rs1, pred, and bflags fields. Predication and
+# bundle-end flags therefore cannot be expressed on a load/store in this
+# placeholder layout; revisit when real encodings appear.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Scalar load: rd <- [rs0 + simm12]
+#   speculative encoding: op8=0x07
+# ----------------------------------------------------------------------------
+:scalar_load rd, [rs0, simm12]
+    is op8=0x07 & rd & rs0 & simm12
+{
+    local off:8 = simm12;
+    local ea:8 = zext(rs0) + off;
+    rd = *[smem]:4 ea:4;
+    ScalarOp();
+}
+
+# ----------------------------------------------------------------------------
+# Scalar store: [rs0 + simm12] <- rd
+#   speculative encoding: op8=0x08
+#
+# Here `rd` (bits 12..15) is repurposed as the source data register because
+# the 12-bit displacement occupies bits 20..31.
+# ----------------------------------------------------------------------------
+:scalar_store rd, [rs0, simm12]
+    is op8=0x08 & rd & rs0 & simm12
+{
+    local off:8 = simm12;
+    local ea:8 = zext(rs0) + off;
+    *[smem]:4 ea:4 = rd;
+    ScalarOp();
+}

@@ -1,0 +1,13 @@
+# ============================================================================
+# Google TPU - Vector Processing Unit (VPU) constructors
+#
+# Status: UNVALIDATED SPECULATION (stub). The VPU is a wide SIMD engine
+# feeding the MXU; lane counts vary per generation. Encoding is closed.
+#
+# The plumbing already exists in tpu_base.sinc:
+#   - v0..v31 vector registers
+#   - VpuOp / VpuLoad / VpuStore pcodeops
+#   - vmem address space
+#
+# No constructors emitted at M1.
+# ============================================================================
