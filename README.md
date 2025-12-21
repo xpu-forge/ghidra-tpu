@@ -1,40 +1,71 @@
 # ghidra-tpu
 
-A Ghidra processor module for disassembling Google TPU accelerator binaries
-(v4, v5e, v5p, Trillium / v6).
+A Ghidra processor module for disassembling Google TPU accelerator
+binaries (v4 / v5e / v5p / Trillium / v6).
 
-**Status: scaffold.** The TPU ISA is proprietary across every shipping
-generation. This repository sets up the language module structure
-(`.ldefs` / `.pspec` / `.cspec` / per-generation `.slaspec` skeletons) and
-build pipeline so instruction tables can be filled in incrementally as
-encodings are recovered. It does not yet produce useful disassembly.
+**STATUS: UNVALIDATED scaffold.** No public reference disassembler
+exists for any TPU generation. Every opcode, register layout, and
+bundle constructor in this repository is best-effort speculation
+synthesized from academic teardowns (ISCA 2021/2023), the OpenXLA
+source tree, `libtpu` binary strings, and TPU profiler op names. Every
+row in `docs/opcodes.csv` carries an `UNVALIDATED-*` citation key. Do
+not treat the output of this module as authoritative.
 
-| Generation | Codename       | Variant ID            | Status   |
-|------------|----------------|-----------------------|----------|
-| v4         | —              | `TPU:LE:64:v4`        | Skeleton |
-| v5e        | —              | `TPU:LE:64:v5e`       | Skeleton |
-| v5p        | —              | `TPU:LE:64:v5p`       | Skeleton |
-| v6         | Trillium       | `TPU:LE:64:Trillium`  | Skeleton |
+| Generation | Codename       | Variant ID            | M1 Status    |
+|------------|----------------|-----------------------|--------------|
+| v4         | —              | `TPU:LE:64:v4`        | Scalar+flow  |
+| v5e        | —              | `TPU:LE:64:v5e`       | Scalar+flow  |
+| v5p        | —              | `TPU:LE:64:v5p`       | Scalar+flow  |
+| v6         | Trillium       | `TPU:LE:64:Trillium`  | Scalar+flow  |
 
 ## What's here
 
 ```
 ghidra-tpu/
-├── data/languages/          # SLEIGH module
-│   ├── tpu.ldefs            # variant registry
-│   ├── tpu.pspec            # processor spec
-│   ├── tpu.cspec            # compiler spec (placeholder ABI)
-│   ├── tpu_base.sinc        # shared address spaces, registers, pcodeops
-│   ├── tpu_v4.slaspec       # per-gen entry points (currently stubs)
+├── data/languages/                  # SLEIGH module
+│   ├── tpu.ldefs                    # variant registry
+│   ├── tpu.pspec                    # processor spec
+│   ├── tpu.cspec                    # compiler spec (placeholder ABI)
+│   ├── tpu_base.sinc                # shared address spaces, registers, pcodeops
+│   ├── tpu_alu.sinc                 # scalar add/sub/mov (M1)
+│   ├── tpu_memory.sinc              # scalar load/store (M1)
+│   ├── tpu_flow.sinc                # nop/halt/branch/sync/wait (M1)
+│   ├── tpu_matrix.sinc              # MXU placeholder (M3)
+│   ├── tpu_vector.sinc              # VPU placeholder (M2)
+│   ├── tpu_misc.sinc                # unk_word catch-all + future misc
+│   ├── tpu_v4.slaspec               # per-gen entry points
 │   ├── tpu_v5e.slaspec
 │   ├── tpu_v5p.slaspec
 │   └── tpu_v6_trillium.slaspec
+├── docs/
+│   ├── ENCODING.md                  # speculative bit-layout reference
+│   ├── opcodes.csv                  # machine-readable opcode table
+│   ├── REFERENCES.md                # public sources cited
+│   ├── RISK_ASSESSMENT.md
+│   ├── STIG_CHECKLIST.md
+│   └── SUPPLY_CHAIN.md
+├── scripts/                         # Ghidra + Python helpers
+│   ├── AnalyzeTpu.java              # orchestrator
+│   ├── DumpUnknown.java
+│   ├── DisassembleAll.java          # force-disassemble at 4-byte boundaries
+│   ├── DisassembleEntry.java
+│   ├── DecompToFile.java
+│   ├── DecompileTest.java
+│   ├── PrintDisassembly.java
+│   ├── decode_coverage.py
+│   ├── opcode_frequency.py
+│   ├── validate_sleigh.sh
+│   ├── ci_test.sh
+│   └── generate_sbom.py
+├── tests/
+│   ├── conftest.py
+│   ├── test_sleigh_compile.py
+│   └── test_decode_coverage.py
 ├── src/main/java/tpu/
-│   ├── TpuAnalyzer.java     # post-disassembly analyzer (skeleton)
-│   └── TpuLoader.java       # binary loader (placeholder — raw import)
-├── docs/                    # research notes, encoding tables (TBD)
-├── scripts/                 # helper scripts (TBD)
-├── tests/                   # SLEIGH compile tests (TBD)
+│   ├── TpuAnalyzer.java             # post-disassembly analyzer (skeleton)
+│   └── TpuLoader.java               # binary loader (placeholder — raw import)
+├── PLAN.md                          # M1–M5 milestone roadmap
+├── DEVELOPMENT.md
 └── build.gradle, ghidra.gradle, settings.gradle, extension.properties
 ```
 
@@ -49,13 +80,14 @@ TPU is a VLIW, statically-scheduled accelerator with:
   Hexagon SLEIGH attempts)
 - A compiler stack (XLA HLO → LLO → libtpu) where the lowest layer is closed
 
-Public information sources we can mine:
+Public information sources we mine (all `UNVALIDATED-*`):
 - ISCA 2021: *Ten Lessons From Three Generations Shaped Google's TPUv4i*
 - ISCA 2023: *TPU v4: An Optically Reconfigurable Supercomputer for ML*
 - `libtpu` binary blobs distributed with JAX/TF wheels
-- The OpenXLA / XLA source tree (HLO/LLO are public; lowering is partially
-  public)
-- Academic teardown papers and PhD theses targeting TPU microarchitecture
+- The OpenXLA / XLA source tree (HLO/LLO are public; lowering is partially public)
+- TPU profiler exports (Cloud TPU + TensorBoard) — operation names
+
+See `docs/REFERENCES.md` for the full citation list.
 
 ## Building
 
@@ -75,19 +107,37 @@ This produces `dist/ghidra_<version>_ghidra-tpu.zip`. Install via
 $GHIDRA_INSTALL_DIR/support/sleigh -a data/languages
 ```
 
-The current skeletons compile to a valid `.sla` but only emit
-`unk_bundle` placeholder constructors.
+Expected output: `4 languages successfully compiled` (warnings about
+"NN NOP constructors found" and unreferenced PredCtl/BFlags tables are
+expected — these come from the speculative slot layout and do not
+indicate errors).
+
+### Run tests
+
+```bash
+python3 -m pytest tests/
+```
+
+`test_sleigh_compile.py` invokes `sleigh -a data/languages` and asserts
+the compile succeeds; `test_decode_coverage.py` exercises the M1
+constructors against a synthetic blob.
 
 ## How to contribute a generation
 
 1. Recover encoding evidence (libtpu disassembly, sample binaries,
    academic references).
 2. Extend `tpu_base.sinc` with shared opcodes/operands you observe.
-3. Replace the `unk_bundle` placeholder in the relevant per-generation
-   `tpu_v*.slaspec` with real instruction constructors.
-4. Update `TpuAnalyzer.java` to add annotation passes (MXU sequences,
+3. Add constructors to the appropriate topic file (`tpu_alu.sinc`,
+   `tpu_memory.sinc`, ...). Each variant `@include`s the topic files
+   already, so a new constructor lights up across all four generations
+   automatically.
+4. Add the new mnemonic to `docs/opcodes.csv` with an `UNVALIDATED-*`
+   source key (or a real citation once available).
+5. Update `TpuAnalyzer.java` to add annotation passes (MXU sequences,
    DMA descriptors, sync barriers, etc.).
-5. Add SLEIGH-compile tests under `tests/`.
+6. Add a regression binary under `tests/corpus/`.
+
+See `DEVELOPMENT.md` for the per-iteration playbook.
 
 ## Related repositories
 
@@ -95,6 +145,7 @@ The current skeletons compile to a valid `.sla` but only emit
 - [ghidra-amdgpu](https://github.com/cwright7101/ghidra-amdgpu) — AMD RDNA/CDNA
 - [ghidra-intelgpu](https://github.com/cwright7101/ghidra-intelgpu) — Intel Gen9–Xe2
 - [ghidra-applegpu](https://github.com/cwright7101/ghidra-applegpu) — Apple AGX
+- [ghidra-ane](https://github.com/cwright7101/ghidra-ane) — Apple Neural Engine
 
 ## License
 

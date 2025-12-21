@@ -1,0 +1,15 @@
+opcode_hex,opcode_dec,mnemonic,category,operands,description,source
+0x00,0,nop,control,none,No operation,UNVALIDATED-OpenXLA
+0x01,1,halt,flow,none,Terminate thread / core,UNVALIDATED-ISCA2021
+0x02,2,bundle_start,control,none,Explicit VLIW bundle start marker,UNVALIDATED-ISCA2023
+0x03,3,bundle_end,control,none,Explicit VLIW bundle end marker,UNVALIDATED-ISCA2023
+0x04,4,scalar_add,alu,"rd, rs0, rs1",Scalar register-register integer addition,UNVALIDATED-ISCA2021
+0x04,4,scalar_sub,alu,"rd, rs0, rs1",Scalar register-register integer subtraction (subop=1),UNVALIDATED-ISCA2021
+0x06,6,scalar_mov,alu,"rd, rs0",Scalar register move,UNVALIDATED-OpenXLA
+0x07,7,scalar_load,memory,"rd, [rs0, simm12]",Scalar load from scalar memory (SMEM),UNVALIDATED-ISCA2021
+0x08,8,scalar_store,memory,"rd, [rs0, simm12]",Scalar store to scalar memory (SMEM),UNVALIDATED-ISCA2021
+0x09,9,branch_unconditional,flow,"target",PC-relative unconditional branch,UNVALIDATED-ISCA2021
+0x0A,10,branch_conditional,flow,"pred, target",PC-relative branch gated by predicate register,UNVALIDATED-ISCA2021
+0x0B,11,sync,flow,none,Cross-core / cross-chip barrier,UNVALIDATED-ISCA2023
+0x0C,12,wait,flow,"slot",Wait on notification slot,UNVALIDATED-ISCA2023
+0xFF,255,unk_word,misc,"word32",Catch-all for 32-bit slots that match no known constructor,UNVALIDATED-fallback
