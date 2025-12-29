@@ -141,11 +141,11 @@ See `DEVELOPMENT.md` for the per-iteration playbook.
 
 ## Related repositories
 
-- [ghidra-cuda](https://github.com/cwright7101/ghidra-cuda) — NVIDIA SASS
-- [ghidra-amdgpu](https://github.com/cwright7101/ghidra-amdgpu) — AMD RDNA/CDNA
-- [ghidra-intelgpu](https://github.com/cwright7101/ghidra-intelgpu) — Intel Gen9–Xe2
-- [ghidra-applegpu](https://github.com/cwright7101/ghidra-applegpu) — Apple AGX
-- [ghidra-ane](https://github.com/cwright7101/ghidra-ane) — Apple Neural Engine
+- [ghidra-cuda](https://github.com/xpu-forge/ghidra-cuda) — NVIDIA SASS
+- [ghidra-amdgpu](https://github.com/xpu-forge/ghidra-amdgpu) — AMD RDNA/CDNA
+- [ghidra-intelgpu](https://github.com/xpu-forge/ghidra-intelgpu) — Intel Gen9–Xe2
+- [ghidra-applegpu](https://github.com/xpu-forge/ghidra-applegpu) — Apple AGX
+- [ghidra-ane](https://github.com/xpu-forge/ghidra-ane) — Apple Neural Engine
 
 ## License
 
