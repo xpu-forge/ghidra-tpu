@@ -1,13 +1,171 @@
 # ============================================================================
-# Google TPU - Vector Processing Unit (VPU) constructors
+# Google TPU - Vector Processing Unit (VPU) constructors (M2 scaffold)
 #
-# Status: UNVALIDATED SPECULATION (stub). The VPU is a wide SIMD engine
-# feeding the MXU; lane counts vary per generation. Encoding is closed.
+# Status: UNVALIDATED SPECULATION. Every opcode and bit-field assignment in
+# this file is a placeholder. The TPU VPU instruction encoding is closed; the
+# constructors below merely reserve mnemonics and exercise the encoding-token
+# plumbing so a future, validated encoding can be slotted in with minimal
+# disruption.
 #
-# The plumbing already exists in tpu_base.sinc:
-#   - v0..v31 vector registers
-#   - VpuOp / VpuLoad / VpuStore pcodeops
-#   - vmem address space
+# Speculation sources (all `UNVALIDATED-*` — see docs/REFERENCES.md):
+#   - OpenXLA / XLA HLO/LLO vector lowerings (vector_add, vector_mul,
+#     broadcast, reduce, compare)
+#   - libtpu binary strings (`vpu_*`, `v.add`, `v.bcast`, `v.reduce`)
+#   - TPU profiler op naming
+#   - ISCA 2021 / ISCA 2023 lane-count disclosures
 #
-# No constructors emitted at M1.
+# Encoding window: opcodes 0x20..0x2F are reserved for VPU at M2. Real
+# encoding almost certainly does not look like this; revisit when a
+# reference oracle (or libtpu blob recovery) yields a real opcode map.
+#
+# Layout reused from `tpu_base.sinc`:
+#   op8     [7:0]   primary opcode (0x20..0x2F here)
+#   subop   [11:8]  sub-opcode (op kind, lane width, etc.)
+#   vd      [15:12] destination vector register (v0..v15)
+#   vs0     [19:16] source 0 vector register
+#   vs1     [23:20] source 1 vector register
+#   pdst    [26:24] destination predicate register (for vpu_cmp; 3-bit
+#                   window into p0..p7)
+#   bflags  [31:28] bundle / flow control bits
+#
+# Where loads/stores need a wider immediate, simm12 occupies [31:20] —
+# this consumes vs1, the predicate, and bflags.
 # ============================================================================
+
+# ----------------------------------------------------------------------------
+# Vector broadcast scalar source: the scalar source comes through the rs0
+# field (which is already attached to s0..s15). We expose a small subtable
+# so the listing renders the scalar source register cleanly alongside the
+# vector destination.
+# ----------------------------------------------------------------------------
+VBcastSrc: rs0 is rs0 { export rs0; }
+
+# ----------------------------------------------------------------------------
+# Predicate destination (vpu_cmp). 3-bit field selects p0..p7.
+# ----------------------------------------------------------------------------
+VPDst: "p0" is pdst=0 { export p0; }
+VPDst: "p1" is pdst=1 { export p1; }
+VPDst: "p2" is pdst=2 { export p2; }
+VPDst: "p3" is pdst=3 { export p3; }
+VPDst: "p4" is pdst=4 { export p4; }
+VPDst: "p5" is pdst=5 { export p5; }
+VPDst: "p6" is pdst=6 { export p6; }
+VPDst: "p7" is pdst=7 { export p7; }
+
+# ----------------------------------------------------------------------------
+# Reduce-op selector. Encoded into subop[3:0]. Values are speculative.
+# ----------------------------------------------------------------------------
+VRedKind: "add" is subop=0x0 { }
+VRedKind: "max" is subop=0x1 { }
+VRedKind: "min" is subop=0x2 { }
+VRedKind: "and" is subop=0x3 { }
+VRedKind: "or"  is subop=0x4 { }
+VRedKind: "xor" is subop=0x5 { }
+
+# ----------------------------------------------------------------------------
+# Compare kind (vpu_cmp). Encoded into subop[3:0].
+# ----------------------------------------------------------------------------
+VCmpKind: "eq" is subop=0x0 { }
+VCmpKind: "ne" is subop=0x1 { }
+VCmpKind: "lt" is subop=0x2 { }
+VCmpKind: "le" is subop=0x3 { }
+VCmpKind: "gt" is subop=0x4 { }
+VCmpKind: "ge" is subop=0x5 { }
+
+# ============================================================================
+# Vector ALU (lane-wise, 32-bit lanes by default — speculative)
+# ============================================================================
+
+# Vector add: vd <- vs0 + vs1
+#   speculative encoding: op8=0x20, subop=0x0
+:vpu_add vd, vs0, vs1 BFlags
+    is op8=0x20 & subop=0x0 & vd & vs0 & vs1 & BFlags
+{
+    VpuAdd(vd, vs0, vs1);
+}
+
+# Vector sub: vd <- vs0 - vs1
+#   speculative encoding: op8=0x20, subop=0x1
+:vpu_sub vd, vs0, vs1 BFlags
+    is op8=0x20 & subop=0x1 & vd & vs0 & vs1 & BFlags
+{
+    VpuSub(vd, vs0, vs1);
+}
+
+# Vector mul: vd <- vs0 * vs1
+#   speculative encoding: op8=0x21
+:vpu_mul vd, vs0, vs1 BFlags
+    is op8=0x21 & subop=0x0 & vd & vs0 & vs1 & BFlags
+{
+    VpuMul(vd, vs0, vs1);
+}
+
+# ============================================================================
+# Vector memory (vmem)
+# ============================================================================
+
+# Vector load: vd <- [rs0 + simm12]  (vmem address space)
+#   speculative encoding: op8=0x22
+# The simm12 immediate occupies bits [31:20], consuming vs1+pdst+bflags.
+# rs0 (a scalar GPR) provides the base address.
+:vpu_load vd, [rs0, simm12]
+    is op8=0x22 & vd & rs0 & simm12
+{
+    local off:8 = simm12;
+    local ea:8 = zext(rs0) + off;
+    VpuLoad(vd, ea);
+}
+
+# Vector store: [rs0 + simm12] <- vs0
+#   speculative encoding: op8=0x23
+# vd is repurposed here as the source vector register index because the
+# simm12 immediate eats the rs1 slot.
+:vpu_store vd, [rs0, simm12]
+    is op8=0x23 & vd & rs0 & simm12
+{
+    local off:8 = simm12;
+    local ea:8 = zext(rs0) + off;
+    VpuStore(ea, vd);
+}
+
+# ============================================================================
+# Broadcast (scalar -> vector)
+# ============================================================================
+
+# Vector broadcast: every lane of vd <- rs0 (scalar source)
+#   speculative encoding: op8=0x24
+:vpu_bcast vd, VBcastSrc BFlags
+    is op8=0x24 & subop=0x0 & vd & VBcastSrc & BFlags
+{
+    VpuBroadcast(vd, VBcastSrc);
+}
+
+# ============================================================================
+# Reduce (cross-lane)
+# ============================================================================
+
+# Vector reduce: rd (scalar dest) <- reduce(VRedKind, vs0)
+#   speculative encoding: op8=0x25
+# rd is the scalar destination; subop carries the reduction kind.
+:vpu_reduce^"."^VRedKind rd, vs0 BFlags
+    is op8=0x25 & VRedKind & rd & vs0 & BFlags
+{
+    VpuReduce(rd, vs0);
+}
+
+# ============================================================================
+# Compare -> predicate
+# ============================================================================
+
+# Vector compare: VPDst (predicate) <- (vs0 cmp vs1) per lane
+#   speculative encoding: op8=0x26
+# subop carries the comparison kind; pdst (bits [26:24]) is the predicate
+# destination. bflags is left unconstrained so a bundle-end can still ride
+# along.
+:vpu_cmp^"."^VCmpKind VPDst, vs0, vs1 BFlags
+    is op8=0x26 & VCmpKind & VPDst & vs0 & vs1 & BFlags
+{
+    local pd:1 = 0;
+    VpuCmp(pd, vs0, vs1);
+    VPDst = pd;
+}

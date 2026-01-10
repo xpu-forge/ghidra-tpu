@@ -128,6 +128,19 @@ define token instr(32)
     # leave rs0 (16..19) available as a base register.
     imm12       = (20,31)
     simm12      = (20,31) signed
+    # Vector register-index aliases (M2). Same bit ranges as rd/rs0/rs1 but
+    # decoded as v0..v15 instead of s0..s15. Speculative: we have no real
+    # encoding evidence that VPU instructions reuse these exact bits.
+    vd          = (12,15)
+    vs0         = (16,19)
+    vs1         = (20,23)
+    # Vector reduce-op selector: 4-bit field reusing rs1 bits for the op
+    # kind (add/max/min/and/or/xor). Speculative.
+    vredop      = (20,23)
+    # Vector compare predicate destination: reuses the predicate field
+    # bits as the destination predicate register selector (3-bit window
+    # into p0..p7).
+    pdst        = (24,26)
     # Convenience: read the entire 32-bit slot.
     word32      = (0,31)
 ;
@@ -141,6 +154,12 @@ define token instr(32)
 attach variables [ rd rs0 rs1 ] [
     s0  s1  s2  s3  s4  s5  s6  s7
     s8  s9  s10 s11 s12 s13 s14 s15
+];
+
+# Vector register-index aliases — same 4-bit fields, decoded into v0..v15.
+attach variables [ vd vs0 vs1 ] [
+    v0  v1  v2  v3  v4  v5  v6  v7
+    v8  v9  v10 v11 v12 v13 v14 v15
 ];
 
 # Predicate field display: top bit selects "true predicate", low 3 bits
@@ -196,6 +215,12 @@ define pcodeop MxuStoreTile;       # spill an MXU accumulator
 define pcodeop VpuOp;              # generic vector ALU op
 define pcodeop VpuLoad;            # vector load from vmem
 define pcodeop VpuStore;           # vector store to vmem
+define pcodeop VpuAdd;             # vector add (M2 placeholder, 32-bit lanes)
+define pcodeop VpuSub;             # vector sub (M2 placeholder, 32-bit lanes)
+define pcodeop VpuMul;             # vector mul (M2 placeholder, 32-bit lanes)
+define pcodeop VpuBroadcast;       # scalar -> vector broadcast (M2)
+define pcodeop VpuReduce;          # cross-lane reduce placeholder (M2)
+define pcodeop VpuCmp;             # vector compare -> predicate (M2)
 define pcodeop ScalarOp;           # generic scalar ALU op
 define pcodeop XlaIntrinsic;       # opaque XLA/HLO-level intrinsic
 define pcodeop DmaDescriptor;      # async DMA setup/issue

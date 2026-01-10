@@ -35,6 +35,18 @@ class TestOpcodeTable:
         assert 0x09 in table, "branch_unconditional should be in table"
         assert 0x0B in table, "sync should be in table"
 
+    def test_opcode_table_has_m2_vpu_ops(self):
+        csv_path = PROJECT_DIR / "docs" / "opcodes.csv"
+        table = load_opcode_table(str(csv_path))
+        # M2 placeholder VPU opcodes
+        assert 0x20 in table, "vpu_add should be in table"
+        assert 0x21 in table, "vpu_mul should be in table"
+        assert 0x22 in table, "vpu_load should be in table"
+        assert 0x23 in table, "vpu_store should be in table"
+        assert 0x24 in table, "vpu_bcast should be in table"
+        assert 0x25 in table, "vpu_reduce should be in table"
+        assert 0x26 in table, "vpu_cmp should be in table"
+
     def test_nonexistent_csv_returns_empty(self):
         table = load_opcode_table('/nonexistent/path.csv')
         assert table == {}

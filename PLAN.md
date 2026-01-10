@@ -2,79 +2,293 @@
 
 ## Status
 
-Phase 2 (template upgrade + M1) complete.
+Phase 3 (production roadmap + M2 VPU scaffold) in progress.
 
-Current state: 4 SLEIGH variants compile cleanly (`sleigh -a
-data/languages` returns "4 languages successfully compiled"). 13 M1
-constructors live in topic .sinc files (`tpu_alu.sinc`,
-`tpu_memory.sinc`, `tpu_flow.sinc`, `tpu_misc.sinc`). All output is
-**UNVALIDATED** — TPU has no public reference disassembler.
+- 4 SLEIGH variants compile cleanly (`sleigh -a data/languages` returns
+  "4 languages successfully compiled").
+- **M1 (scalar control + bundle scaffolding)** — COMPLETE. 13
+  constructors live in `tpu_alu.sinc`, `tpu_memory.sinc`,
+  `tpu_flow.sinc`, `tpu_misc.sinc`.
+- **M2 (VPU vector scaffold)** — COMPLETE as a placeholder family. 8
+  instruction-level constructors plus supporting subtables in
+  `tpu_vector.sinc`.
+- Every constructor is tagged **UNVALIDATED**; the TPU object-code
+  format and ISA are proprietary across every shipping generation
+  (v4, v5e, v5p, v6 Trillium).
 
-## Reference oracle
+## Production criteria for this module
 
-- **Disassembler: NONE PUBLIC.** TPU object-code format and ISA are
-  proprietary across every shipping generation (v4, v5e, v5p, v6 Trillium).
-- **Encoding sources** (all `UNVALIDATED-*`, see `docs/REFERENCES.md`):
-  ISCA 2021 ("Ten Lessons From Three Generations Shaped Google's
-  TPUv4i"), ISCA 2023 ("TPU v4: An Optically Reconfigurable
-  Supercomputer for ML"), OpenXLA (`xla/service/gpu`,
-  `xla/pjrt/tpu`), libtpu binary strings, TPU profiler op naming,
-  Hot Chips 35 (TPU v4).
+This module is a closed-ISA, oracle-blocked Ghidra processor module.
+"Production-ready" therefore cannot mean "byte-accurate disassembly";
+no public artifact exists to define correctness. Instead the production
+target is:
+
+1. **Maximum public-source constructor coverage.** Every instruction
+   family that public sources (ISCA papers, libtpu strings, XLA op
+   names, profiler op names, Trillium / v5p disclosures) attest to
+   exists at the *mnemonic* level, with a speculative slot encoding,
+   a SLEIGH constructor, an entry in `docs/opcodes.csv`, and a citation
+   key.
+2. **Every entry tagged `UNVALIDATED-*`.** No constructor or doc may
+   claim oracle correctness. `docs/opcodes.csv.source` carries one of:
+   `UNVALIDATED-ISCA2017`, `UNVALIDATED-ISCA2021`, `UNVALIDATED-ISCA2023`,
+   `UNVALIDATED-HotChips2023`, `UNVALIDATED-Trillium-blog`,
+   `UNVALIDATED-OpenXLA`, `UNVALIDATED-libtpu-<topic>`,
+   `UNVALIDATED-XLA-<op>`, `UNVALIDATED-JAX`, `UNVALIDATED-fallback`.
+3. **Clean SLEIGH compile for all 4 variants** (`tpu_v4`, `tpu_v5e`,
+   `tpu_v5p`, `tpu_v6_trillium`) on every commit. CI runs
+   `sleigh -a data/languages` and asserts "4 languages successfully
+   compiled".
+4. **Synthetic-corpus regression.** `tests/conftest.py` builds a
+   synthetic blob exercising every M1+M2 placeholder opcode; the blob
+   round-trips through `decode_coverage.py` at 100%.
+5. **Validation oracle explicitly named per milestone.** Each milestone
+   below lists the validation oracle it needs and notes whether that
+   oracle is presently blocked. Milestones flagged "validation-oracle
+   blocked" cannot be promoted past *scaffold* without the named
+   oracle.
+6. **No leaked-IP source material.** All citations point to public
+   academic papers, vendor blogs, open-source repos, or strings
+   extractable from publicly distributed wheels. `docs/SUPPLY_CHAIN.md`
+   enumerates the source set.
+
+A milestone is "production-ready (scaffold)" when criteria 1-6 hold.
+It becomes "production-ready (validated)" only after the oracle named
+in its blocker section is obtained and constructor outputs are
+diffed against it.
+
+## Reference oracle (status)
+
+- **Disassembler: NONE PUBLIC.** No vendor or third-party disassembler
+  exists for any TPU generation. This is the single hardest blocker
+  for the module; without it the *bits* of every constructor are
+  speculation regardless of how confident the *mnemonic* is.
+- **Encoding sources** (all `UNVALIDATED-*`; see `docs/REFERENCES.md`):
+  - Jouppi et al., ISCA 2017 — TPUv1 systolic array
+  - Jouppi et al., ISCA 2021 — "Ten Lessons From Three Generations
+    Shaped Google's TPUv4i"
+  - Jouppi et al., ISCA 2023 — "TPU v4: An Optically Reconfigurable
+    Supercomputer for ML"
+  - Hot Chips 35 (2023) — TPU v4
+  - Google "Introducing Trillium" blog (2024) — Trillium / v6 disclosures
+  - OpenXLA (`xla/service/gpu`, `xla/pjrt/tpu`, `xla/translate`)
+  - JAX / TF wheel-resident libtpu binary strings (`vpu_*`, `mxu_*`,
+    `sc_*`)
+  - TPU profiler op naming
 - **Test corpus**: `tests/corpus/` — currently empty. Populating it
   requires either (a) recovering TPU code blobs from `libtpu` shipped
-  in JAX/TF wheels, or (b) commissioning fixtures from a real TPU pod.
+  in JAX/TF wheels (legal posture: redistribution of unmodified wheel
+  components per their licenses), or (b) commissioning fixtures from a
+  real TPU pod (requires GCP TPU access + customer NDA).
 
-## Milestones
+## Milestone roadmap
 
-### M1 — scalar control + bundle scaffolding  COMPLETE
+Each milestone below estimates a constructor count, names the
+speculation sources, defines an acceptance criterion, and lists what
+is and is not blocked on a validation oracle.
 
-- 13 constructors across `tpu_alu.sinc` (3), `tpu_memory.sinc` (2),
-  `tpu_flow.sinc` (7), `tpu_misc.sinc` (1, `unk_word` catch-all).
-- Mnemonics: `nop`, `halt`, `bundle_start`, `bundle_end`,
-  `scalar_add`, `scalar_sub`, `scalar_mov`, `scalar_load`,
-  `scalar_store`, `branch_unconditional`, `branch_conditional`,
-  `sync`, `wait`, plus `unk_word`.
-- Validated against: **NONE.** No public reference disassembler exists.
-  All entries tagged `UNVALIDATED-*` in `docs/opcodes.csv`.
+---
 
-### M2 — VPU placeholder family
+### M1 — scalar control + bundle scaffolding (COMPLETE)
 
-- Estimated constructors: 15-25
-- Mnemonics to target: `vpu_load`, `vpu_store`, `vpu_add`, `vpu_mul`,
-  `vpu_fma`, `vpu_reduce`, vector-register / vmem addressing.
-- Sources: `UNVALIDATED-OpenXLA` (XLA's StableHLO `dot_general` /
-  `reduce` lowering), `UNVALIDATED-ISCA2023` (VPU lane-count by
-  generation).
-- Test corpus needed: 5-10 hand-crafted blobs exercising vector
-  load/store and a representative reduce.
-- Blockers: no oracle, encoding remains speculative.
+**Status:** Scaffold complete.
 
-### M3 — MXU (matrix unit) family
+**Estimated constructors:** 13 (achieved: 13). Mnemonics: `nop`,
+`halt`, `bundle_start`, `bundle_end`, `scalar_add`, `scalar_sub`,
+`scalar_mov`, `scalar_load`, `scalar_store`, `branch_unconditional`,
+`branch_conditional`, `sync`, `wait`, plus `unk_word` catch-all.
 
-- Estimated constructors: 10-20
-- Mnemonics: `mxu_load_tile`, `mxu_matmul_bf16`, `mxu_matmul_int8`,
-  `mxu_store_tile`, accumulator clear / drain.
-- Sources: `UNVALIDATED-ISCA2017` (TPUv1 systolic array description),
-  `UNVALIDATED-ISCA2023` (v4 MXU dimensions),
-  `UNVALIDATED-HotChips2023`.
-- Test corpus needed: matmul kernels of multiple shapes.
-- Blockers: real MXU control instructions almost certainly involve
-  per-tile descriptors not visible at the slot level — may require a
-  multi-slot bundle token model.
+**Speculation sources:** `UNVALIDATED-ISCA2021`,
+`UNVALIDATED-ISCA2023`, `UNVALIDATED-OpenXLA`, `UNVALIDATED-fallback`.
 
-### M4 — SparseCore (v5e+/Trillium) family
+**Acceptance criterion (met):** all 13 mnemonics emit a SLEIGH
+constructor that compiles cleanly; synthetic blob in
+`tests/conftest.py` round-trips at 100% decode coverage; every entry
+tagged `UNVALIDATED-*` in `docs/opcodes.csv`.
 
-- Estimated constructors: 10-15
-- Mnemonics: SparseCore embedding lookup, gather / scatter, ICI
-  send/receive.
-- Sources: `UNVALIDATED-Trillium-blog`, `UNVALIDATED-JAX` embedding
-  code paths.
-- Test corpus needed: embedding lookup blobs.
-- Blockers: SparseCore is the most recent and most opaque tile.
+**Validation-oracle status:** blocked. No public disassembler can
+confirm any of these opcode assignments. Promotion to "validated"
+requires the oracle described under *Reference oracle*.
 
-### M5 — 100% disasm + decompile-correct (stretch)
+---
 
-- Stretch goal. Total estimated constructors: 60-100.
-- Requires a public reference disassembler (does not exist) OR an
-  inside source. Without one, "correct" cannot be defined.
-- Blockers: oracle disassembler availability.
+### M2 — VPU (vector unit) scaffold (COMPLETE)
+
+**Status:** Scaffold complete (this commit).
+
+**Estimated constructors:** 10-15 (achieved: 8 instruction families;
+counting `vpu_reduce` × 6 reduce kinds and `vpu_cmp` × 6 compare
+kinds × 8 predicate destinations gives ~13 effective top-level
+mnemonic forms and 29 SLEIGH parse paths including subtables).
+Mnemonics: `vpu_add`, `vpu_sub`, `vpu_mul`, `vpu_load`, `vpu_store`,
+`vpu_bcast`, `vpu_reduce` (add/max/min/and/or/xor), `vpu_cmp`
+(eq/ne/lt/le/gt/ge → predicate).
+
+**Speculation sources:** `UNVALIDATED-XLA-vector-ops` (XLA HLO/LLO
+vector_add, vector_mul, vector_compare, vector_reduce lowerings),
+`UNVALIDATED-XLA-broadcast`, `UNVALIDATED-XLA-reduce`,
+`UNVALIDATED-XLA-compare`, `UNVALIDATED-libtpu-vpu-load`,
+`UNVALIDATED-libtpu-vpu-store` (libtpu strings), `UNVALIDATED-ISCA2023`
+(VPU lane-count disclosures: v4 ≈ 128 lanes × 32 bits).
+
+**Encoding window:** opcodes `0x20..0x2F`. The same 32-bit slot from
+M1 is reused, with `rd`/`rs0`/`rs1` field aliases `vd`/`vs0`/`vs1`
+attached to `v0..v15`. A predicate destination subfield `pdst`
+(bits [26:24]) is added for `vpu_cmp`.
+
+**Acceptance criterion (met):**
+- 4 SLEIGH variants compile cleanly with the new constructors.
+- `tests/conftest.py` synthetic blob exercises every M2 mnemonic.
+- `test_decode_coverage.py` verifies opcodes `0x20..0x26` are in the
+  opcode table.
+- Every row tagged `UNVALIDATED-*` in `docs/opcodes.csv`.
+
+**Validation-oracle status:** blocked. None of the eight families
+have a published bit layout. The `vpu_cmp` → predicate semantics are
+particularly speculative (real TPU predicate-mask layout is unknown).
+
+**Known limitation (carries into M3):** the existing 32-bit-slot
+token cannot cleanly express:
+  - per-lane masking (the 8-bit pred field is too narrow for 128-lane
+    masks)
+  - data-type modifiers (bf16 vs fp32 vs int32 lanes)
+  - lane-count modifiers (whether an op is 128-wide vs 256-wide)
+  - bundle multi-slot dependency hints
+This limitation is the principal motivation for M3's wider-token
+investigation; we did NOT introduce a multi-slot bundle token in M2
+on purpose, because that change is high-risk for compilation
+breakage.
+
+---
+
+### M3 — MXU (matrix unit) scaffold + multi-slot bundle investigation
+
+**Estimated constructors:** 10-20 instruction families. Mnemonics
+under consideration:
+  - `mxu_load_lhs_tile`, `mxu_load_rhs_tile` (operand tile loads)
+  - `mxu_matmul_bf16`, `mxu_matmul_fp32`, `mxu_matmul_int8`,
+    `mxu_matmul_fp8` (v5p+/Trillium)
+  - `mxu_store_acc`, `mxu_clear_acc`, `mxu_drain_acc`
+  - `mxu_transpose`, `mxu_reduce_acc`
+  - per-tile descriptor setup ops
+
+**Speculation sources:** `UNVALIDATED-ISCA2017` (TPUv1 systolic array
+description), `UNVALIDATED-ISCA2021`, `UNVALIDATED-ISCA2023` (v4 MXU
+128×128 bf16), `UNVALIDATED-HotChips2023`, `UNVALIDATED-OpenXLA`
+(`xla/service/gpu/matmul_*`), `UNVALIDATED-libtpu-mxu-*` strings.
+
+**Acceptance criterion:**
+- 4 SLEIGH variants still compile cleanly.
+- Every MXU mnemonic listed above has a constructor + opcodes.csv
+  entry + citation key.
+- Decide and document one of:
+  1. **Stay in 32-bit single-slot model** with per-tile descriptors
+     hidden behind opaque `MxuDescriptor` pcodeops. (Lower-risk,
+     lower-fidelity.)
+  2. **Introduce a multi-slot bundle token.** Define a 64-bit or
+     96-bit bundle token in `tpu_base.sinc` and migrate at least the
+     MXU family to it. (Higher-risk, higher-fidelity. Per Phase 3
+     guidance: must be feasibility-tested in a branch before landing
+     on `main`.)
+- `tests/conftest.py` synthetic blob extended to include at least one
+  matmul, one tile load, and one tile store.
+
+**Validation-oracle status:** blocked at the bit level; *partially
+unblockable* at the structural level. Public ISCA 2017/2021/2023 +
+Hot Chips 35 give us enough operand structure (LHS tile, RHS tile,
+accumulator, dtype) that the mnemonic shape is defensible even
+without an oracle. Bit positions remain speculation.
+
+**M3 blockers (decision items):**
+- Multi-slot token feasibility: needs a spike branch (`feature/m3-bundle-token`)
+  validating that a wider token doesn't break M1/M2 constructors.
+- Descriptor encoding: real MXU control almost certainly uses a
+  per-tile descriptor referenced by handle, not an inline operand
+  field; we'll need a pcodeop-based opaque model unless a leak/disclosure
+  surfaces.
+
+---
+
+### M4 — SparseCore (v5e+ / Trillium) scaffold
+
+**Estimated constructors:** 10-15 instruction families. Mnemonics:
+  - `sc_lookup`, `sc_gather`, `sc_scatter` (embedding lookup +
+    gather/scatter)
+  - `sc_segment_sum`, `sc_segment_max` (segment reductions)
+  - `ici_send`, `ici_recv` (Inter-Core Interconnect)
+  - `dma_descriptor_setup`, `dma_issue`, `dma_wait`
+
+**Speculation sources:** `UNVALIDATED-Trillium-blog` (Google
+"Introducing Trillium" 2024), `UNVALIDATED-JAX` (embedding-lookup
+code paths in `jax.experimental.sparse`), `UNVALIDATED-libtpu-sc-*`
+strings, `UNVALIDATED-ISCA2023` (ICI fabric description).
+
+**Acceptance criterion:**
+- 4 SLEIGH variants still compile cleanly.
+- Trillium-specific (`tpu_v6_trillium.slaspec`) variant gates
+  SparseCore-only ops behind that variant's include set (others
+  treat them as `unk_word`).
+- Each SC mnemonic has constructor + opcodes.csv entry + citation.
+- Synthetic blob extended with at least one embedding lookup and one
+  ICI send.
+
+**Validation-oracle status:** most-blocked of all milestones. SparseCore
+is the newest tile and has the least public documentation. Bit
+layout and per-tile state model are both speculation. *Promotion
+above scaffold is gated on either a Google disclosure or a corpus
+leak; neither is on a public roadmap.*
+
+**M4 blockers:**
+- Per-generation variation: SparseCore differs between v5e, v5p, and
+  Trillium. Without a corpus per generation we cannot tell whether
+  one constructor set suffices.
+- ICI vs HBM addressing: the address-space encoding for ICI sends is
+  closed; we'll model it as a separate `ici` address space behind
+  the existing `hbm` for now.
+
+---
+
+### M5 — full validation pass (validation-oracle blocked)
+
+**Status:** *Indefinitely blocked.* Cannot start until a reference
+oracle is available.
+
+**Total estimated constructor budget:** 60-100 across M1+M2+M3+M4.
+
+**Acceptance criterion:** at least 95% of slots in a representative
+corpus (≥10 distinct `libtpu`-derived kernels per generation) decode
+to a non-`unk_word` constructor, *and* the disassembly diffs cleanly
+against the oracle (vendor disassembler, leaked tool, or commissioned
+internal disclosure).
+
+**M5 blockers (all simultaneously required):**
+1. Public or NDA-acquired reference disassembler.
+2. Test corpus ≥10 kernels/generation across v4/v5e/v5p/Trillium.
+3. Legal posture for fixture redistribution under wheel licenses or
+   NDA.
+
+Until M5 unblocks, *every* constructor in this module remains tagged
+`UNVALIDATED-*` regardless of how confident its mnemonic is.
+
+---
+
+## Cross-milestone non-goals
+
+- **No claim of byte-accurate disassembly.** Stripped from README,
+  and every doc. This is a speculative-scaffold module.
+- **No emulation correctness goal.** Pcodeop semantics are intentionally
+  opaque (`VpuAdd(vd, vs0, vs1)` etc.) so a decompiler never produces
+  output that *looks* validated.
+- **No reverse-engineering of Google-internal artifacts.** Everything
+  comes from public papers, vendor blogs, open-source code, and
+  strings in publicly distributed wheels. See `docs/SUPPLY_CHAIN.md`.
+
+## Risk register (per-milestone)
+
+| Milestone | Top risk | Mitigation |
+|-----------|----------|------------|
+| M1 | Opcode numbers conflict with eventual real encoding | All entries tagged `UNVALIDATED-*`; consumers warned not to rely on bit values |
+| M2 | 32-bit slot cannot model lane width / per-lane mask | Documented as known limitation; M3 will revisit token width |
+| M3 | Multi-slot bundle token breaks M1/M2 compilation | Feature-branch spike before merging; rollback to 32-bit-slot model if compile fails |
+| M4 | SparseCore varies across generations | Variant-gated includes (`tpu_v6_trillium.sinc`); other variants treat SC ops as `unk_word` |
+| M5 | No oracle ever materializes | Module remains "production-ready (scaffold)" indefinitely; documented as a known limitation |

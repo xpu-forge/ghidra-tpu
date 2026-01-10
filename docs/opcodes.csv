@@ -12,4 +12,12 @@ opcode_hex,opcode_dec,mnemonic,category,operands,description,source
 0x0A,10,branch_conditional,flow,"pred, target",PC-relative branch gated by predicate register,UNVALIDATED-ISCA2021
 0x0B,11,sync,flow,none,Cross-core / cross-chip barrier,UNVALIDATED-ISCA2023
 0x0C,12,wait,flow,"slot",Wait on notification slot,UNVALIDATED-ISCA2023
+0x20,32,vpu_add,vector,"vd, vs0, vs1",Vector lane-wise add (32-bit lanes; M2 placeholder),UNVALIDATED-XLA-vector-ops
+0x20,32,vpu_sub,vector,"vd, vs0, vs1",Vector lane-wise sub (subop=1; M2 placeholder),UNVALIDATED-XLA-vector-ops
+0x21,33,vpu_mul,vector,"vd, vs0, vs1",Vector lane-wise multiply (M2 placeholder),UNVALIDATED-XLA-vector-ops
+0x22,34,vpu_load,vector,"vd, [rs0, simm12]",Vector load from vmem (M2 placeholder),UNVALIDATED-libtpu-vpu-load
+0x23,35,vpu_store,vector,"vd, [rs0, simm12]",Vector store to vmem (M2 placeholder),UNVALIDATED-libtpu-vpu-store
+0x24,36,vpu_bcast,vector,"vd, rs0",Scalar-to-vector broadcast (M2 placeholder),UNVALIDATED-XLA-broadcast
+0x25,37,vpu_reduce,vector,"rd, vs0",Cross-lane reduce; subop selects add/max/min/and/or/xor (M2 placeholder),UNVALIDATED-XLA-reduce
+0x26,38,vpu_cmp,vector,"pdst, vs0, vs1",Vector compare to predicate; subop selects eq/ne/lt/le/gt/ge (M2 placeholder),UNVALIDATED-XLA-compare
 0xFF,255,unk_word,misc,"word32",Catch-all for 32-bit slots that match no known constructor,UNVALIDATED-fallback
