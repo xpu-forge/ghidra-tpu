@@ -55,6 +55,35 @@ A load/store with a 12-bit displacement therefore cannot also express
 predication or a bundle-end flag in this placeholder layout — revisit
 when real encodings appear.
 
+### M3 bundle128 token (MXU only)
+
+**Status: UNVALIDATED SPECULATION.** A wider 128-bit token is defined
+alongside the 32-bit `instr` token to accommodate the natural operand
+set of MXU instructions (LHS tile handle, RHS tile handle, accumulator
+selector, dtype, descriptor word). This token is used **exclusively**
+by MXU constructors in `tpu_matrix.sinc`; scalar / flow / memory / VPU
+constructors continue to use the 32-bit slot. Coexistence is achievable
+because MXU opcodes live in the non-overlapping range `0x30..0x3F`.
+
+```
+[  7:  0] mop8       primary MXU opcode (0x30..0x3F)
+[ 11:  8] msub       sub-opcode / dtype selector
+[ 15: 12] macc       accumulator index (mxu_acc0..3, 12 reserved)
+[ 19: 16] mvs0       LHS tile operand (vector register window)
+[ 23: 20] mvs1       RHS tile operand (vector register window)
+[ 27: 24] mflags     per-op flags (transpose A/B, fused-relu, drain)
+[ 31: 28] mbflags    bundle-end / bundle-stop flags
+[ 43: 32] tile_lhs   12-bit LHS tile / descriptor handle
+[ 55: 44] tile_rhs   12-bit RHS tile / descriptor handle
+[ 63: 56] reserved
+[ 95: 64] tile_imm   32-bit immediate / descriptor word
+[127: 96] reserved
+```
+
+Every bit position above is invented. If a real corpus surfaces and
+shows bundles aren't 128 bits, the token width can be revised in
+place; the M1/M2 32-bit slot model will not be disturbed.
+
 ## Register file
 
 ### Scalar / control registers

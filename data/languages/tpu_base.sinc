@@ -146,6 +146,72 @@ define token instr(32)
 ;
 
 # ----------------------------------------------------------------------------
+# M3 SPIKE: 128-bit "bundle" token for MXU (matrix unit) constructors.
+#
+# Status: UNVALIDATED SPECULATION. Public ISCA 2017/2021/2023 disclosures
+# describe the TPU MXU as a 128x128 (v4) or 256x256-class (v5p+/Trillium)
+# systolic array driven by per-tile descriptors. A 32-bit slot is too
+# narrow to express the natural operand set of a matmul (LHS tile, RHS
+# tile, accumulator selector, dtype mode, transpose flags, fused-activation
+# flags, plus enough bits for at least a 12-bit tile/descriptor handle).
+#
+# This 128-bit token is used EXCLUSIVELY by MXU constructors in
+# tpu_matrix.sinc; scalar / flow / memory / VPU constructors continue to
+# use the 32-bit `instr` token above. Coexistence is achievable because
+# the MXU opcode field `mop8` lives in a non-overlapping numeric range
+# (0x30..0x3F) from the M1/M2 opcode block (0x00..0x2F). The longer
+# 128-bit pattern wins for those opcodes; everything else stays 32-bit.
+#
+# Speculative bundle layout (all positions are guesses):
+#   [  7:  0] mop8     primary MXU opcode (0x30..0x3F)
+#   [ 11:  8] msub     sub-opcode / dtype selector
+#                       (0=bf16, 1=fp32, 2=int8, 3=fp8, 4=int32, ...)
+#   [ 15: 12] macc     accumulator index (mxu_acc0..3 plus 12 reserved)
+#   [ 19: 16] mvs0     LHS tile operand (vector register window)
+#   [ 23: 20] mvs1     RHS tile operand (vector register window)
+#   [ 27: 24] mflags   per-op flags (transpose, fused-relu, drain, ...)
+#   [ 31: 28] mbflags  bundle-end / bundle-stop flags (mirrors `bflags`)
+#   [ 43: 32] tile_lhs 12-bit LHS tile / descriptor handle
+#   [ 55: 44] tile_rhs 12-bit RHS tile / descriptor handle
+#   [ 63: 56] mreserved0  reserved
+#   [ 95: 64] tile_imm 32-bit immediate / descriptor word (e.g., stride)
+#   [127: 96] mreserved1  reserved (likely additional descriptor fields)
+#
+# None of these bit positions have any documentation. If a real corpus
+# surfaces and contradicts them, every field below moves wholesale.
+# ----------------------------------------------------------------------------
+define token bundle128(128)
+    mop8        = (0,7)
+    msub        = (8,11)
+    macc        = (12,15)
+    mvs0        = (16,19)
+    mvs1        = (20,23)
+    mflags      = (24,27)
+    mbflags     = (28,31)
+    tile_lhs    = (32,43)
+    tile_rhs    = (44,55)
+    mreserved0  = (56,63)
+    tile_imm    = (64,95)
+    mreserved1  = (96,127)
+;
+
+# Vector register-index aliases for the MXU operand fields. Same idea as
+# vd/vs0/vs1 in the 32-bit token but at different bit positions inside
+# the 128-bit bundle.
+attach variables [ mvs0 mvs1 ] [
+    v0  v1  v2  v3  v4  v5  v6  v7
+    v8  v9  v10 v11 v12 v13 v14 v15
+];
+
+# MXU accumulator index: 4 bits but only 4 real accumulators exist; the
+# remaining 12 values are reserved (and decoded as `mxu_acc_resN` so the
+# disassembler still shows something).
+attach variables [ macc ] [
+    mxu_acc0 mxu_acc1 mxu_acc2 mxu_acc3
+    _ _ _ _ _ _ _ _ _ _ _ _
+];
+
+# ----------------------------------------------------------------------------
 # Attach scalar GPRs to register-index fields.
 # ----------------------------------------------------------------------------
 # Only the first 16 GPRs are reachable from the 4-bit index slots - this is
@@ -212,6 +278,17 @@ define pcodeop TpuWait;            # wait on notification / barrier
 define pcodeop MxuMatMul;          # 128x128 (or 256x256) systolic matmul
 define pcodeop MxuLoadTile;        # load a tile into an MXU input register
 define pcodeop MxuStoreTile;       # spill an MXU accumulator
+define pcodeop MxuLoadLhs;         # M3: load LHS tile from vmem into MXU LHS bank
+define pcodeop MxuLoadRhs;         # M3: load RHS tile from vmem into MXU RHS bank
+define pcodeop MxuStoreAcc;        # M3: spill an accumulator to vmem
+define pcodeop MxuZeroAcc;         # M3: clear an accumulator to zero
+define pcodeop MxuMulAdd;          # M3: element-wise FMA into accumulator
+define pcodeop MxuTranspose;       # M3: transpose operand tile
+define pcodeop MxuRelu;            # M3: post-process accumulator with ReLU
+define pcodeop MxuActivation;      # M3: generic post-process activation (selector in msub)
+define pcodeop MxuDrainAcc;        # M3: drain systolic pipeline to accumulator
+define pcodeop MxuDescriptor;      # M3: per-tile descriptor setup / handle bind
+define pcodeop TpuUnknownBundle;   # M3: catch-all for 128-bit bundles that match no constructor
 define pcodeop VpuOp;              # generic vector ALU op
 define pcodeop VpuLoad;            # vector load from vmem
 define pcodeop VpuStore;           # vector store to vmem

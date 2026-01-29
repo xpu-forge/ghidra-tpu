@@ -47,6 +47,25 @@ class TestOpcodeTable:
         assert 0x25 in table, "vpu_reduce should be in table"
         assert 0x26 in table, "vpu_cmp should be in table"
 
+    def test_opcode_table_has_m3_mxu_ops(self):
+        csv_path = PROJECT_DIR / "docs" / "opcodes.csv"
+        table = load_opcode_table(str(csv_path))
+        # M3 placeholder MXU opcodes (128-bit bundle token)
+        assert 0x30 in table, "mxu_matmul should be in table"
+        assert 0x31 in table, "mxu_load_lhs should be in table"
+        assert 0x32 in table, "mxu_load_rhs should be in table"
+        assert 0x33 in table, "mxu_store_acc should be in table"
+        assert 0x34 in table, "mxu_zero_acc should be in table"
+        assert 0x35 in table, "mxu_mul_add should be in table"
+        assert 0x36 in table, "mxu_transpose should be in table"
+        assert 0x37 in table, "mxu_relu should be in table"
+        assert 0x38 in table, "mxu_activation should be in table"
+        assert 0x39 in table, "mxu_drain_acc should be in table"
+        assert 0x3A in table, "mxu_load_tile should be in table"
+        assert 0x3B in table, "mxu_descriptor should be in table"
+        assert 0x3C in table, "mxu_matmul_fp8 should be in table"
+        assert 0x3F in table, "unk_bundle128 should be in table"
+
     def test_nonexistent_csv_returns_empty(self):
         table = load_opcode_table('/nonexistent/path.csv')
         assert table == {}
@@ -94,3 +113,35 @@ class TestSyntheticBlobCoverage:
             f"synthetic blob decode rate {rate:.1f}% (unknown bytes: "
             f"{[hex(b) for b in sorted(unknown)]})"
         )
+
+
+class TestMxuBundleCoverage:
+    """Smoke-test the M3 128-bit MXU bundle blob.
+
+    The Python `walk_slots` reader walks 32 bits at a time and so sees
+    each 128-bit bundle as four 32-bit slots: one carrying the opcode
+    (`mop8` in [7:0]) plus three carrying descriptor / immediate /
+    reserved bits. We only assert the opcode-bearing slots decode; the
+    descriptor slots contain arbitrary tile / immediate bits and are
+    expected to fall through to the unknown bucket. Real bundle-level
+    coverage comes from the SLEIGH disassembler downstream.
+    """
+
+    def test_mxu_blob_opcode_slots_decode(self, synthetic_mxu_blob):
+        csv_path = PROJECT_DIR / "docs" / "opcodes.csv"
+        table = load_opcode_table(str(csv_path))
+        with open(synthetic_mxu_blob, 'rb') as f:
+            data = f.read()
+        # Every 16-byte bundle starts with a slot whose op8 is the MXU
+        # opcode. Pull just those leading slots out and check they all
+        # appear in the table.
+        leading_op8 = []
+        for offset in range(0, len(data), 16):
+            slot = data[offset:offset + 4]
+            if len(slot) == 4:
+                leading_op8.append(slot[0])
+        assert len(leading_op8) > 0
+        for op in leading_op8:
+            assert op in table, (
+                f"MXU opcode 0x{op:02x} missing from opcode table"
+            )

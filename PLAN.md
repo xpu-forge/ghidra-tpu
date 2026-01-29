@@ -161,7 +161,14 @@ breakage.
 
 ---
 
-### M3 — MXU (matrix unit) scaffold + multi-slot bundle investigation
+### M3 — MXU (matrix unit) scaffold + multi-slot bundle investigation (SPIKE COMPLETE)
+
+**Status:** Spike landed. Approach 1 (separate 128-bit
+`bundle128` token alongside existing 32-bit `instr` token) chosen and
+shipped — see `tpu_base.sinc` for the token definition and
+`tpu_matrix.sinc` for the 14 MXU constructors. M1/M2 constructors are
+untouched and continue to use the 32-bit `instr` token. All 4 SLEIGH
+variants compile cleanly with the new token + constructors.
 
 **Estimated constructors:** 10-20 instruction families. Mnemonics
 under consideration:
@@ -200,12 +207,24 @@ accumulator, dtype) that the mnemonic shape is defensible even
 without an oracle. Bit positions remain speculation.
 
 **M3 blockers (decision items):**
-- Multi-slot token feasibility: needs a spike branch (`feature/m3-bundle-token`)
-  validating that a wider token doesn't break M1/M2 constructors.
+- Multi-slot token feasibility: RESOLVED. A 128-bit `bundle128` token
+  coexists with the 32-bit `instr` token in `tpu_base.sinc` and all 4
+  variants compile cleanly. The non-overlapping opcode ranges
+  (M1: 0x00..0x0F, M2: 0x20..0x2F, M3: 0x30..0x3F) keep the longest-
+  match disambiguation tractable. If a real corpus surfaces and shows
+  bundles aren't 128 bits, the token width can be revised in place.
 - Descriptor encoding: real MXU control almost certainly uses a
   per-tile descriptor referenced by handle, not an inline operand
-  field; we'll need a pcodeop-based opaque model unless a leak/disclosure
-  surfaces.
+  field; we model this with 12-bit `tile_lhs` / `tile_rhs` descriptor
+  handles plus a 32-bit `tile_imm` descriptor word, all fed through
+  opaque `MxuDescriptor` / `MxuLoadTile` / `MxuLoadLhs` / `MxuLoadRhs`
+  pcodeops. Bit positions remain speculation.
+
+**M3 constructors landed (14, all UNVALIDATED):**
+`mxu_matmul`, `mxu_load_lhs`, `mxu_load_rhs`, `mxu_store_acc`,
+`mxu_zero_acc`, `mxu_mul_add`, `mxu_transpose`, `mxu_relu`,
+`mxu_activation`, `mxu_drain_acc`, `mxu_load_tile`, `mxu_descriptor`,
+`mxu_matmul_fp8`, `unk_bundle128`.
 
 ---
 

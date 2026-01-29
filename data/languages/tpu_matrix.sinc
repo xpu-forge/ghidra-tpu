@@ -1,14 +1,257 @@
 # ============================================================================
-# Google TPU - Matrix Unit (MXU) constructors
+# Google TPU - Matrix Unit (MXU) constructors (M3 spike)
 #
-# Status: UNVALIDATED SPECULATION (stub). The MXU is a 128x128 (v4) or
-# 256x256-class (v5p/Trillium) bf16/int8 systolic array. Its instruction
-# encoding is completely closed. This file is reserved for future M2/M3
-# constructors that load tiles, issue matmuls, and spill accumulators.
+# Status: UNVALIDATED SPECULATION. Every constructor below is a placeholder
+# emitted as part of the M3 multi-slot bundle investigation. The TPU MXU is
+# closed-ISA across every shipping generation; no public reference
+# disassembler exists, so the bits below cannot be checked. The mnemonic
+# shapes are the best public-source-defensible guess (ISCA 2017/2021/2023,
+# Hot Chips 35, OpenXLA matmul lowerings, libtpu strings like `mxu_*` and
+# `mxu_matmul_*`).
 #
-# The plumbing already exists in tpu_base.sinc:
-#   - mxu_acc0..3 registers
-#   - MxuMatMul / MxuLoadTile / MxuStoreTile pcodeops
+# Token usage:
+#   All MXU constructors here consume the 128-bit `bundle128` token defined
+#   in tpu_base.sinc. The 32-bit `instr` token from M1/M2 remains the
+#   exclusive token for scalar / flow / memory / VPU constructors and is
+#   untouched by this file.
 #
-# No constructors emitted at M1 - matrix instructions stay UNKNOWN.
+# Opcode window: 0x30..0x3F is reserved for MXU. This window does NOT
+# collide with M1 (0x00..0x0F) or M2 (0x20..0x2F).
+#
+# Speculative bundle layout (mirrored from tpu_base.sinc for convenience):
+#   [  7:  0] mop8     primary MXU opcode (0x30..0x3F)
+#   [ 11:  8] msub     sub-opcode / dtype selector
+#   [ 15: 12] macc     accumulator index (mxu_acc0..3)
+#   [ 19: 16] mvs0     LHS tile operand (vector register window)
+#   [ 23: 20] mvs1     RHS tile operand (vector register window)
+#   [ 27: 24] mflags   per-op flags
+#   [ 31: 28] mbflags  bundle-end / bundle-stop flags
+#   [ 43: 32] tile_lhs 12-bit LHS tile / descriptor handle
+#   [ 55: 44] tile_rhs 12-bit RHS tile / descriptor handle
+#   [ 95: 64] tile_imm 32-bit immediate / descriptor word
+#   [127: 96] mreserved1  reserved
 # ============================================================================
+
+# ----------------------------------------------------------------------------
+# Dtype selector subtable (UNVALIDATED).
+# Speculation source: ISCA 2023 ("bf16 native; v5p adds fp8/fp32 modes")
+# and libtpu strings (`bf16`, `int8`, `fp32`, `fp8`).
+# ----------------------------------------------------------------------------
+MxuDtype: "bf16" is msub=0x0 { }
+MxuDtype: "fp32" is msub=0x1 { }
+MxuDtype: "int8" is msub=0x2 { }
+MxuDtype: "fp8"  is msub=0x3 { }
+MxuDtype: "int32" is msub=0x4 { }
+MxuDtype: "fp16" is msub=0x5 { }
+MxuDtype: "?"    is msub      { }
+
+# ----------------------------------------------------------------------------
+# Per-op flag subtable. Bit 0 = transpose LHS, bit 1 = transpose RHS,
+# bit 2 = fused-relu, bit 3 = drain accumulator after op. These positions
+# are pure invention — every interpretation below is UNVALIDATED.
+# ----------------------------------------------------------------------------
+MFlags: ""          is mflags=0x0 { }
+MFlags: " [tA]"     is mflags=0x1 { }
+MFlags: " [tB]"     is mflags=0x2 { }
+MFlags: " [tA,tB]"  is mflags=0x3 { }
+MFlags: " [relu]"   is mflags=0x4 { }
+MFlags: " [relu,tA]" is mflags=0x5 { }
+MFlags: " [relu,tB]" is mflags=0x6 { }
+MFlags: " [relu,tAB]" is mflags=0x7 { }
+MFlags: " [drain]"  is mflags=0x8 { }
+MFlags: " [drain,tA]" is mflags=0x9 { }
+MFlags: " [drain,tB]" is mflags=0xa { }
+MFlags: " [drain,tAB]" is mflags=0xb { }
+MFlags: " [relu,drain]" is mflags=0xc { }
+MFlags: " [f.d]"    is mflags=0xd { }
+MFlags: " [f.e]"    is mflags=0xe { }
+MFlags: " [f.f]"    is mflags=0xf { }
+
+# ----------------------------------------------------------------------------
+# Bundle-flag display for the 128-bit token (mirrors BFlags semantics but
+# reads from `mbflags`).
+# ----------------------------------------------------------------------------
+MBFlags: ""       is mbflags=0  { }
+MBFlags: " [bs]"  is mbflags=1  { }
+MBFlags: " [be]"  is mbflags=2  { }
+MBFlags: " [bse]" is mbflags=3  { }
+MBFlags: " [f4]"  is mbflags=4  { }
+MBFlags: " [f5]"  is mbflags=5  { }
+MBFlags: " [f6]"  is mbflags=6  { }
+MBFlags: " [f7]"  is mbflags=7  { }
+MBFlags: " [f8]"  is mbflags=8  { }
+MBFlags: " [f9]"  is mbflags=9  { }
+MBFlags: " [fa]"  is mbflags=10 { }
+MBFlags: " [fb]"  is mbflags=11 { }
+MBFlags: " [fc]"  is mbflags=12 { }
+MBFlags: " [fd]"  is mbflags=13 { }
+MBFlags: " [fe]"  is mbflags=14 { }
+MBFlags: " [ff]"  is mbflags=15 { }
+
+# ----------------------------------------------------------------------------
+# Activation kind subtable (used by `mxu_activation`).
+# ----------------------------------------------------------------------------
+ActKind: "relu"     is msub=0x0 { }
+ActKind: "gelu"     is msub=0x1 { }
+ActKind: "tanh"     is msub=0x2 { }
+ActKind: "sigmoid"  is msub=0x3 { }
+ActKind: "silu"     is msub=0x4 { }
+ActKind: "exp"      is msub=0x5 { }
+ActKind: "?"        is msub     { }
+
+# ============================================================================
+# MXU matmul family (UNVALIDATED)
+# ============================================================================
+
+# mxu_matmul: macc <- macc + matmul(MxuDtype, mvs0_tile, mvs1_tile)
+#   speculative encoding: mop8=0x30, msub selects dtype
+#
+# Citation: UNVALIDATED-ISCA2023-MXU (systolic-array matmul described as
+# the MXU's core operation; bit layout invented).
+:mxu_matmul^"."^MxuDtype macc, mvs0, mvs1 MFlags MBFlags
+    is mop8=0x30 & MxuDtype & macc & mvs0 & mvs1 & MFlags & MBFlags
+{
+    MxuMatMul(macc, mvs0, mvs1);
+}
+
+# mxu_load_lhs: load LHS tile from vmem (descriptor handle in tile_lhs)
+#   speculative encoding: mop8=0x31
+#
+# The 12-bit `tile_lhs` field carries a descriptor handle; the 32-bit
+# `tile_imm` field carries an optional stride or base offset. The vector
+# register `mvs0` names the staging register (LHS bank input).
+#
+# Citation: UNVALIDATED-libtpu-string ("mxu_load_lhs", "mxu_lhs_load").
+:mxu_load_lhs mvs0, tile_lhs, tile_imm MBFlags
+    is mop8=0x31 & mvs0 & tile_lhs & tile_imm & MBFlags
+{
+    local h:2 = tile_lhs;
+    local imm:4 = tile_imm;
+    MxuLoadLhs(mvs0, h, imm);
+}
+
+# mxu_load_rhs: load RHS tile from vmem (descriptor handle in tile_rhs)
+#   speculative encoding: mop8=0x32
+:mxu_load_rhs mvs1, tile_rhs, tile_imm MBFlags
+    is mop8=0x32 & mvs1 & tile_rhs & tile_imm & MBFlags
+{
+    local h:2 = tile_rhs;
+    local imm:4 = tile_imm;
+    MxuLoadRhs(mvs1, h, imm);
+}
+
+# mxu_store_acc: spill an accumulator to vmem
+#   speculative encoding: mop8=0x33
+#
+# `macc` selects the accumulator; `tile_imm` is the destination
+# offset/descriptor; `mvs0` is reused as a staging vector register.
+:mxu_store_acc macc, mvs0, tile_imm MBFlags
+    is mop8=0x33 & macc & mvs0 & tile_imm & MBFlags
+{
+    local imm:4 = tile_imm;
+    MxuStoreAcc(macc, mvs0, imm);
+}
+
+# mxu_zero_acc: clear an accumulator to zero
+#   speculative encoding: mop8=0x34
+#
+# Citation: UNVALIDATED-libtpu-string ("mxu_zero", "mxu_clear_acc").
+:mxu_zero_acc macc MBFlags
+    is mop8=0x34 & macc & MBFlags
+{
+    MxuZeroAcc(macc);
+}
+
+# mxu_mul_add: element-wise FMA into accumulator
+#   macc <- macc + (mvs0 * mvs1)
+#   speculative encoding: mop8=0x35
+#
+# This is the per-tile MAC variant distinguished from the full matmul
+# above. Sub-opcode selects dtype.
+:mxu_mul_add^"."^MxuDtype macc, mvs0, mvs1 MFlags MBFlags
+    is mop8=0x35 & MxuDtype & macc & mvs0 & mvs1 & MFlags & MBFlags
+{
+    MxuMulAdd(macc, mvs0, mvs1);
+}
+
+# mxu_transpose: in-place transpose of a tile (mvs0 -> mvs1 conceptually).
+#   speculative encoding: mop8=0x36
+:mxu_transpose mvs0, mvs1 MFlags MBFlags
+    is mop8=0x36 & msub=0x0 & mvs0 & mvs1 & MFlags & MBFlags
+{
+    MxuTranspose(mvs0, mvs1);
+}
+
+# mxu_relu: post-process accumulator in place with ReLU.
+#   speculative encoding: mop8=0x37, msub=0x0
+:mxu_relu macc MBFlags
+    is mop8=0x37 & msub=0x0 & macc & MBFlags
+{
+    MxuRelu(macc);
+}
+
+# mxu_activation: post-process accumulator with generic activation
+# selected by msub. Distinct from mxu_relu so the disassembler can name
+# the activation kind in the listing.
+#   speculative encoding: mop8=0x38
+:mxu_activation^"."^ActKind macc MBFlags
+    is mop8=0x38 & ActKind & macc & MBFlags
+{
+    MxuActivation(macc);
+}
+
+# mxu_drain_acc: drain the systolic pipeline into a named accumulator.
+#   speculative encoding: mop8=0x39
+:mxu_drain_acc macc MBFlags
+    is mop8=0x39 & macc & MBFlags
+{
+    MxuDrainAcc(macc);
+}
+
+# mxu_load_tile: generic tile load using both LHS and RHS handles plus a
+# 32-bit immediate descriptor word. Used when the compiler binds both
+# banks in one instruction.
+#   speculative encoding: mop8=0x3A
+:mxu_load_tile macc, tile_lhs, tile_rhs, tile_imm MBFlags
+    is mop8=0x3A & macc & tile_lhs & tile_rhs & tile_imm & MBFlags
+{
+    local hl:2 = tile_lhs;
+    local hr:2 = tile_rhs;
+    local imm:4 = tile_imm;
+    MxuLoadTile(macc, hl, hr, imm);
+}
+
+# mxu_descriptor: set up / bind a per-tile descriptor. The 32-bit
+# `tile_imm` is the descriptor word; the 12-bit `tile_lhs` is the
+# descriptor handle being bound.
+#   speculative encoding: mop8=0x3B
+#
+# Citation: UNVALIDATED-ISCA2023 (MXU control is per-tile descriptor;
+# the descriptor itself is presumed opaque).
+:mxu_descriptor tile_lhs, tile_imm MBFlags
+    is mop8=0x3B & tile_lhs & tile_imm & MBFlags
+{
+    local h:2 = tile_lhs;
+    local imm:4 = tile_imm;
+    MxuDescriptor(h, imm);
+}
+
+# mxu_matmul_fp8: dedicated fp8 matmul (v5p+/Trillium only at the public
+# level; modeled here as a separate opcode rather than a dtype variant so
+# the listing distinguishes it cleanly).
+#   speculative encoding: mop8=0x3C, msub=0x0
+:mxu_matmul_fp8 macc, mvs0, mvs1 MFlags MBFlags
+    is mop8=0x3C & msub=0x0 & macc & mvs0 & mvs1 & MFlags & MBFlags
+{
+    MxuMatMul(macc, mvs0, mvs1);
+}
+
+# unk_bundle128: catch-all for 128-bit bundles that match no constructor.
+# Sits at opcode 0x3F so it stays inside the MXU window. This is purely
+# scaffolding to keep the listing readable.
+:unk_bundle128 msub, macc, tile_imm
+    is mop8=0x3F & msub & macc & tile_imm
+{
+    local imm:4 = tile_imm;
+    TpuUnknownBundle(imm);
+}
