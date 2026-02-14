@@ -311,3 +311,99 @@ Until M5 unblocks, *every* constructor in this module remains tagged
 | M3 | Multi-slot bundle token breaks M1/M2 compilation | Feature-branch spike before merging; rollback to 32-bit-slot model if compile fails |
 | M4 | SparseCore varies across generations | Variant-gated includes (`tpu_v6_trillium.sinc`); other variants treat SC ops as `unk_word` |
 | M5 | No oracle ever materializes | Module remains "production-ready (scaffold)" indefinitely; documented as a known limitation |
+
+---
+
+## Validation infeasibility (read this before filing a "this looks wrong" issue)
+
+This section exists because the goal that motivated Phase 2-5 was
+"validated repos using emulation/simulation tools". For most accelerator
+ISAs in the sister repos that goal is achievable: AMDGPU has `llvm-mc`,
+Hexagon has `qemu-hexagon`, RVV has `spike`, Tenstorrent has
+`tt-llk`, etc. **For TPU it is not achievable**, and this section
+documents why so future contributors do not waste cycles re-running the
+investigation.
+
+### What we tried (or would try) and why it does not yield an oracle
+
+1. **JAX/TensorFlow `libtpu.so` blob.** Public Python wheels for JAX and
+   TF on TPU ship a `libtpu.so` (or `_pywrap_tpu_client.so`) that
+   contains the final XLA → TPU lowering. The blob *does* contain TPU
+   machine code, but its container format is undocumented: there is no
+   public ELF section name, no published symbol table for the TPU side
+   of the bridge, and no separator between host-callable shims and TPU
+   instruction text. We can extract strings (`vpu_*`, `mxu_*`, `sc_*`,
+   `ici_*`) and use them as mnemonic hints — and we do, that is the
+   `UNVALIDATED-libtpu-*` source tag — but we cannot reliably isolate
+   even one byte-exact instruction word from this blob.
+
+2. **XLA HLO → LLO → libtpu chain.** HLO (high-level operations) and LLO
+   (low-level operations, a.k.a. "Lattice") are public in the OpenXLA
+   repo. The lowering from LLO to actual TPU bytes lives inside libtpu
+   and is closed. There is no public round-trip from libtpu bytes back
+   to an authoritative disassembly — only the forward direction
+   (HLO → LLO → bytes), which gives us mnemonic and operand-shape hints
+   but never bit positions.
+
+3. **Cloud TPU profiler exports.** Google's public TPU profiler emits op
+   names, approximate cycle counts, HBM bandwidth, and ICI traffic, but
+   it does **not** emit a byte-level disassembly of the executed
+   program. It tells us *what* ran, not *how it was encoded*.
+
+4. **Academic papers (ISCA 2017/2021/2023, Hot Chips 35).** These
+   describe TPU architecture at the VLIW-bundle, MXU-tile, and VPU-lane
+   level. They state systolic-array dimensions, dtype support, lane
+   counts, and (occasionally) bundle slot counts — but they
+   deliberately stop short of bit-exact instruction encodings. None of
+   the ISCA papers reproduces a single instruction word in hex.
+
+5. **Trillium / v6 marketing disclosures.** Useful at the feature level
+   (SparseCore second-gen, fp8 MXU, etc.) but never at the encoding
+   level.
+
+### What would unblock validation
+
+In ascending order of plausibility, descending order of completeness:
+
+- **Tier 1 — Google internal disclosure.** A public release of the TPU
+  ISA reference and a `tpu-objdump` (or equivalent) disassembler. This
+  is what AMDGPU got with the GCN/RDNA ISA manuals and is precisely
+  what TPU lacks. There is no public signal that Google intends to ship
+  this.
+- **Tier 2 — academic paper with bit-exact encoding tables.** A
+  libtpu-aware RE paper, ISCA or MICRO grade, that reverses one or more
+  generations to the byte level. Nothing of this form has been
+  published.
+- **Tier 3 — statistical RE on a large captured corpus.** Analogous to
+  the Da-Yan-style work on NVIDIA SASS: collect enough (XLA op →
+  libtpu bytes) pairs that repeated patterns yield high-confidence
+  encoding assignments. This is the only tier within reach of an
+  independent contributor, and even it requires (a) the ability to
+  drive a real TPU pod across many distinct kernels and (b) a way to
+  isolate per-kernel bytes inside the libtpu blob (see item 1 above).
+
+### Current acceptance criteria (in lieu of validation)
+
+Until at least one of the three tiers materializes, this module is
+"production-ready (scaffold)" only and accepts the following as a
+contract:
+
+1. Every row in `docs/opcodes.csv` carries an `UNVALIDATED-<source>`
+   tag pointing at a public artifact. A row without a tag fails CI.
+2. `tests/test_sleigh_compile.py` (and the per-milestone decode-
+   coverage tests) assert that the `source` column never flips from
+   `UNVALIDATED-*` to anything else without an accompanying oracle
+   reference in `docs/REFERENCES.md`. This guards against a future
+   contributor silently re-tagging a row.
+3. `README.md` carries a bold **UNVALIDATED** warning at the top
+   stating that no constructor in this module has been diffed against
+   a reference disassembler.
+4. All `*_pcodeop` semantics remain opaque (`VpuAdd`, `MxuMatmul`,
+   `MxuDescriptor`, etc.) so a downstream decompiler cannot produce
+   output that looks validated.
+
+If you arrived here intending to "validate the TPU module against a
+real oracle", please first confirm that one of the tiers above has
+materialized. If not, the right contribution shape is to add public-
+source mnemonic coverage with a fresh `UNVALIDATED-*` tag — not to
+remove tags from existing rows.
