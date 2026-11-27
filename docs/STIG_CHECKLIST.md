@@ -32,6 +32,5 @@ independently audited.
 - [x] No dynamic code loading or reflection
 - [x] No native code or JNI
 - [x] Input validation deferred to Ghidra's SLEIGH decoder
-- [x] Graceful error handling (try/catch) for malformed input
-- [x] Output explicitly labeled UNVALIDATED — analysts cannot mistake
-      speculative disassembly for ground truth
+- [x] Documentation labels every opcode UNVALIDATED (the disassembly
+      listing itself carries no such marker)

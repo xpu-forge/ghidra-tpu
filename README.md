@@ -141,7 +141,7 @@ constructors against a synthetic blob.
    source key (or a real citation once available).
 5. Update `TpuAnalyzer.java` to add annotation passes (MXU sequences,
    DMA descriptors, sync barriers, etc.).
-6. Add a regression binary under `tests/corpus/`.
+6. Add a regression test under `tests/`.
 
 See `DEVELOPMENT.md` for the per-iteration playbook.
 

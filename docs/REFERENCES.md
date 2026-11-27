@@ -11,7 +11,7 @@ tagged with one of the `UNVALIDATED-*` citation keys below.
 | `UNVALIDATED-ISCA2021` | N. Jouppi et al., "Ten Lessons From Three Generations Shaped Google's TPUv4i: Industrial Product," ISCA 2021. |
 | `UNVALIDATED-ISCA2023` | N. Jouppi et al., "TPU v4: An Optically Reconfigurable Supercomputer for Machine Learning with Hardware Support for Embeddings," ISCA 2023. |
 | `UNVALIDATED-ISCA2017` | N. Jouppi et al., "In-Datacenter Performance Analysis of a Tensor Processing Unit," ISCA 2017. |
-| `UNVALIDATED-MICRO2018` | C. Young et al., "A Domain-Specific Architecture for Deep Neural Networks," (TPUv2/v3 disclosure context). |
+| `UNVALIDATED-MICRO2018` | N. P. Jouppi, C. Young, N. Patil and D. Patterson, "A Domain-Specific Architecture for Deep Neural Networks," *Communications of the ACM* 61(9), 2018 (TPUv2/v3 disclosure context; the key name is historical). |
 
 ## Source code (compiler upper-boundary; lowering interface)
 
