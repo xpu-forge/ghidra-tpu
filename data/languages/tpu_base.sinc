@@ -8,7 +8,7 @@
 #   - ISCA 2021 "Ten Lessons From Three Generations Shaped Google's TPUv4i"
 #   - ISCA 2023 "TPU v4: An Optically Reconfigurable Supercomputer for ML"
 #   - OpenXLA / XLA HLO/LLO source (the upper boundary of what is open)
-#   - libtpu.so strings shipped with JAX/TF wheels
+#   - libtpu.so strings shipped with JAX/TF wheels (unverified: this repository holds no libtpu strings dump or extraction recipe)
 #   - TPU profiler op naming
 #
 # Treat every numeric value below as a placeholder until a real reference

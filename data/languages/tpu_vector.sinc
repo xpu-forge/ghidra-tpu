@@ -10,7 +10,7 @@
 # Speculation sources (all `UNVALIDATED-*` — see docs/REFERENCES.md):
 #   - OpenXLA / XLA HLO/LLO vector lowerings (vector_add, vector_mul,
 #     broadcast, reduce, compare)
-#   - libtpu binary strings (`vpu_*`, `v.add`, `v.bcast`, `v.reduce`)
+#   - guessed `vpu_*` names for load/store (UNVALIDATED-speculative)
 #   - TPU profiler op naming
 #   - ISCA 2021 / ISCA 2023 lane-count disclosures
 #

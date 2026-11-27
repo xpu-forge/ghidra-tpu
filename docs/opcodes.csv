@@ -15,22 +15,22 @@ opcode_hex,opcode_dec,mnemonic,category,operands,description,source
 0x20,32,vpu_add,vector,"vd, vs0, vs1",Vector lane-wise add (32-bit lanes; M2 placeholder),UNVALIDATED-XLA-vector-ops
 0x20,32,vpu_sub,vector,"vd, vs0, vs1",Vector lane-wise sub (subop=1; M2 placeholder),UNVALIDATED-XLA-vector-ops
 0x21,33,vpu_mul,vector,"vd, vs0, vs1",Vector lane-wise multiply (M2 placeholder),UNVALIDATED-XLA-vector-ops
-0x22,34,vpu_load,vector,"vd, [rs0, simm12]",Vector load from vmem (M2 placeholder),UNVALIDATED-libtpu-vpu-load
-0x23,35,vpu_store,vector,"vd, [rs0, simm12]",Vector store to vmem (M2 placeholder),UNVALIDATED-libtpu-vpu-store
+0x22,34,vpu_load,vector,"vd, [rs0, simm12]",Vector load from vmem (M2 placeholder),UNVALIDATED-speculative
+0x23,35,vpu_store,vector,"vd, [rs0, simm12]",Vector store to vmem (M2 placeholder),UNVALIDATED-speculative
 0x24,36,vpu_bcast,vector,"vd, rs0",Scalar-to-vector broadcast (M2 placeholder),UNVALIDATED-XLA-broadcast
 0x25,37,vpu_reduce,vector,"rd, vs0",Cross-lane reduce; subop selects add/max/min/and/or/xor (M2 placeholder),UNVALIDATED-XLA-reduce
 0x26,38,vpu_cmp,vector,"pdst, vs0, vs1",Vector compare to predicate; subop selects eq/ne/lt/le/gt/ge (M2 placeholder),UNVALIDATED-XLA-compare
 0x30,48,mxu_matmul,matrix,"macc, mvs0, mvs1",Systolic matmul into accumulator; msub selects dtype (M3 128-bit bundle),UNVALIDATED-ISCA2023-MXU
-0x31,49,mxu_load_lhs,matrix,"mvs0, tile_lhs, tile_imm",Load LHS tile from vmem into MXU LHS bank (M3 128-bit bundle),UNVALIDATED-libtpu-string
-0x32,50,mxu_load_rhs,matrix,"mvs1, tile_rhs, tile_imm",Load RHS tile from vmem into MXU RHS bank (M3 128-bit bundle),UNVALIDATED-libtpu-string
-0x33,51,mxu_store_acc,matrix,"macc, mvs0, tile_imm",Spill an accumulator to vmem (M3 128-bit bundle),UNVALIDATED-libtpu-string
-0x34,52,mxu_zero_acc,matrix,"macc",Clear an accumulator to zero (M3 128-bit bundle),UNVALIDATED-libtpu-string
+0x31,49,mxu_load_lhs,matrix,"mvs0, tile_lhs, tile_imm",Load LHS tile from vmem into MXU LHS bank (M3 128-bit bundle),UNVALIDATED-speculative
+0x32,50,mxu_load_rhs,matrix,"mvs1, tile_rhs, tile_imm",Load RHS tile from vmem into MXU RHS bank (M3 128-bit bundle),UNVALIDATED-speculative
+0x33,51,mxu_store_acc,matrix,"macc, mvs0, tile_imm",Spill an accumulator to vmem (M3 128-bit bundle),UNVALIDATED-speculative
+0x34,52,mxu_zero_acc,matrix,"macc",Clear an accumulator to zero (M3 128-bit bundle),UNVALIDATED-speculative
 0x35,53,mxu_mul_add,matrix,"macc, mvs0, mvs1",Element-wise FMA into accumulator; msub selects dtype (M3 128-bit bundle),UNVALIDATED-ISCA2023-MXU
-0x36,54,mxu_transpose,matrix,"mvs0, mvs1",Transpose operand tile (M3 128-bit bundle),UNVALIDATED-libtpu-string
-0x37,55,mxu_relu,matrix,"macc",Post-process accumulator with ReLU (M3 128-bit bundle),UNVALIDATED-libtpu-string
-0x38,56,mxu_activation,matrix,"macc",Post-process accumulator with activation selected by msub (relu/gelu/tanh/sigmoid/silu/exp) (M3 128-bit bundle),UNVALIDATED-libtpu-string
+0x36,54,mxu_transpose,matrix,"mvs0, mvs1",Transpose operand tile (M3 128-bit bundle),UNVALIDATED-speculative
+0x37,55,mxu_relu,matrix,"macc",Post-process accumulator with ReLU (M3 128-bit bundle),UNVALIDATED-speculative
+0x38,56,mxu_activation,matrix,"macc",Post-process accumulator with activation selected by msub (relu/gelu/tanh/sigmoid/silu/exp) (M3 128-bit bundle),UNVALIDATED-speculative
 0x39,57,mxu_drain_acc,matrix,"macc",Drain systolic pipeline to accumulator (M3 128-bit bundle),UNVALIDATED-ISCA2017
-0x3A,58,mxu_load_tile,matrix,"macc, tile_lhs, tile_rhs, tile_imm",Generic tile load binding both LHS and RHS handles (M3 128-bit bundle),UNVALIDATED-libtpu-string
+0x3A,58,mxu_load_tile,matrix,"macc, tile_lhs, tile_rhs, tile_imm",Generic tile load binding both LHS and RHS handles (M3 128-bit bundle),UNVALIDATED-speculative
 0x3B,59,mxu_descriptor,matrix,"tile_lhs, tile_imm",Bind per-tile descriptor handle (M3 128-bit bundle),UNVALIDATED-ISCA2023-MXU
 0x3C,60,mxu_matmul_fp8,matrix,"macc, mvs0, mvs1",Dedicated fp8 matmul (v5p+/Trillium; M3 128-bit bundle),UNVALIDATED-HotChips2023
 0x3F,63,unk_bundle128,matrix,"msub, macc, tile_imm",Catch-all for 128-bit bundles that match no MXU constructor,UNVALIDATED-fallback

@@ -4,7 +4,8 @@
 `docs/opcodes.csv` for citation keys.** No public reference disassembler
 exists for any TPU generation. The encoding sketched in this document
 is a best-effort guess synthesized from ISCA 2021/2023 disclosures,
-OpenXLA source, libtpu binary strings, and TPU profiler op naming. It
+OpenXLA source, and TPU profiler op naming. Mnemonics once attributed to
+`libtpu` binary strings are tagged `UNVALIDATED-speculative` (unverified: this repository holds no libtpu strings dump or extraction recipe). It
 must be revisited when a reference oracle becomes available.
 
 ## Instruction width

@@ -6,8 +6,8 @@
 # closed-ISA across every shipping generation; no public reference
 # disassembler exists, so the bits below cannot be checked. The mnemonic
 # shapes are the best public-source-defensible guess (ISCA 2017/2021/2023,
-# Hot Chips 35, OpenXLA matmul lowerings, libtpu strings like `mxu_*` and
-# `mxu_matmul_*`).
+# Hot Chips 35, OpenXLA matmul lowerings). The `mxu_*` names without one of
+# those sources are plain guesses, tagged UNVALIDATED-speculative.
 #
 # Token usage:
 #   All MXU constructors here consume the 128-bit `bundle128` token defined
@@ -34,8 +34,7 @@
 
 # ----------------------------------------------------------------------------
 # Dtype selector subtable (UNVALIDATED).
-# Speculation source: ISCA 2023 ("bf16 native; v5p adds fp8/fp32 modes")
-# and libtpu strings (`bf16`, `int8`, `fp32`, `fp8`).
+# Speculation source: ISCA 2023 ("bf16 native; v5p adds fp8/fp32 modes").
 # ----------------------------------------------------------------------------
 MxuDtype: "bf16" is msub=0x0 { }
 MxuDtype: "fp32" is msub=0x1 { }
@@ -121,7 +120,7 @@ ActKind: "?"        is msub     { }
 # `tile_imm` field carries an optional stride or base offset. The vector
 # register `mvs0` names the staging register (LHS bank input).
 #
-# Citation: UNVALIDATED-libtpu-string ("mxu_load_lhs", "mxu_lhs_load").
+# Citation: UNVALIDATED-speculative.
 :mxu_load_lhs mvs0, tile_lhs, tile_imm MBFlags
     is mop8=0x31 & mvs0 & tile_lhs & tile_imm & MBFlags
 {
@@ -155,7 +154,7 @@ ActKind: "?"        is msub     { }
 # mxu_zero_acc: clear an accumulator to zero
 #   speculative encoding: mop8=0x34
 #
-# Citation: UNVALIDATED-libtpu-string ("mxu_zero", "mxu_clear_acc").
+# Citation: UNVALIDATED-speculative.
 :mxu_zero_acc macc MBFlags
     is mop8=0x34 & macc & MBFlags
 {

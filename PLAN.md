@@ -127,8 +127,8 @@ Mnemonics: `vpu_add`, `vpu_sub`, `vpu_mul`, `vpu_load`, `vpu_store`,
 **Speculation sources:** `UNVALIDATED-XLA-vector-ops` (XLA HLO/LLO
 vector_add, vector_mul, vector_compare, vector_reduce lowerings),
 `UNVALIDATED-XLA-broadcast`, `UNVALIDATED-XLA-reduce`,
-`UNVALIDATED-XLA-compare`, `UNVALIDATED-libtpu-vpu-load`,
-`UNVALIDATED-libtpu-vpu-store` (libtpu strings), `UNVALIDATED-ISCA2023`
+`UNVALIDATED-XLA-compare`, `UNVALIDATED-speculative` (`vpu_load` /
+`vpu_store`), `UNVALIDATED-ISCA2023`
 (VPU lane-count disclosures: v4 ≈ 128 lanes × 32 bits).
 
 **Encoding window:** opcodes `0x20..0x2F`. The same 32-bit slot from

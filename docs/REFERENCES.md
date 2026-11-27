@@ -25,8 +25,18 @@ tagged with one of the `UNVALIDATED-*` citation keys below.
 
 | Key | Source |
 |-----|--------|
-| `UNVALIDATED-libtpu-strings` | `libtpu.so` shipped with `jax[tpu]` / `tensorflow` PyPI wheels |
+| `UNVALIDATED-libtpu-strings` | `libtpu.so` shipped with `jax[tpu]` / `tensorflow` PyPI wheels. No row uses this key: this repository holds no libtpu strings dump or extraction recipe, so rows that cited libtpu strings are tagged `UNVALIDATED-speculative`. |
 | `UNVALIDATED-tpu-profiler` | TensorBoard TPU profiler trace exports (operation names, approximate cycle counts) |
+
+## Guesses and catch-alls
+
+| Key | Meaning |
+|-----|---------|
+| `UNVALIDATED-speculative` | Mnemonic and encoding are guesses with no source in this repository behind them. |
+| `UNVALIDATED-fallback` | Catch-all constructor (`unk_word`, `unk_bundle128`) for bit patterns no other constructor matches. |
+
+Keys of the form `UNVALIDATED-XLA-<topic>` refine `UNVALIDATED-OpenXLA`, and
+`UNVALIDATED-ISCA2023-MXU` refines `UNVALIDATED-ISCA2023`.
 
 ## Conference talks and disclosures
 

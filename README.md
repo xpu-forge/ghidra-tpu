@@ -8,16 +8,21 @@ binaries (v4 / v5e / v5p / Trillium / v6).
 exists for any TPU generation. Every opcode, register layout, and
 bundle constructor in this repository is best-effort speculation
 synthesized from academic teardowns (ISCA 2021/2023), the OpenXLA
-source tree, `libtpu` binary strings, and TPU profiler op names. Every
+source tree, and TPU profiler op names; where none of those backs a
+mnemonic it is a plain guess, tagged `UNVALIDATED-speculative`. (Earlier
+revisions cited `libtpu` binary strings for some rows, but this repository
+holds no strings dump or extraction recipe, and libtpu could not be run
+on the development host; see
+[docs/TPU_EXPLORATION_NOTES.md](docs/TPU_EXPLORATION_NOTES.md).) Every
 row in `docs/opcodes.csv` carries an `UNVALIDATED-*` citation key. Do
 not treat the output of this module as authoritative.
 
-| Generation | Codename       | Variant ID            | M1 Status    |
-|------------|----------------|-----------------------|--------------|
-| v4         | —              | `TPU:LE:64:v4`        | Scalar+flow  |
-| v5e        | —              | `TPU:LE:64:v5e`       | Scalar+flow  |
-| v5p        | —              | `TPU:LE:64:v5p`       | Scalar+flow  |
-| v6         | Trillium       | `TPU:LE:64:Trillium`  | Scalar+flow  |
+| Generation | Codename       | Variant ID            | Status (all UNVALIDATED)       |
+|------------|----------------|-----------------------|--------------------------------|
+| v4         | —              | `TPU:LE:64:v4`        | M1 scalar+flow, M2 VPU, M3 MXU |
+| v5e        | —              | `TPU:LE:64:v5e`       | M1 scalar+flow, M2 VPU, M3 MXU |
+| v5p        | —              | `TPU:LE:64:v5p`       | M1 scalar+flow, M2 VPU, M3 MXU |
+| v6         | Trillium       | `TPU:LE:64:Trillium`  | M1 scalar+flow, M2 VPU, M3 MXU |
 
 ## What's here
 
@@ -63,9 +68,9 @@ ghidra-tpu/
 │   ├── test_sleigh_compile.py
 │   └── test_decode_coverage.py
 ├── src/main/java/tpu/
-│   ├── TpuAnalyzer.java             # post-disassembly analyzer (skeleton)
-│   └── TpuLoader.java               # binary loader (placeholder — raw import)
+│   └── TpuAnalyzer.java             # post-disassembly analyzer (skeleton)
 ├── PLAN.md                          # M1–M5 milestone roadmap
+├── PROVENANCE.md                    # validation status
 ├── DEVELOPMENT.md
 └── build.gradle, ghidra.gradle, settings.gradle, extension.properties
 ```
